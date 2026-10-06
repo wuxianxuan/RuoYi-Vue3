@@ -181,6 +181,15 @@
           <span v-else>-</span>
         </template>
       </el-table-column>
+      <el-table-column label="年初至今涨幅(%)" align="center" prop="ytdChangeRate" width="140">
+        <template #default="scope">
+          <span v-if="scope.row.ytdChangeRate != null"
+                :style="{ color: scope.row.ytdChangeRate > 0 ? '#e4393c' : scope.row.ytdChangeRate < 0 ? '#1ca01c' : '' }">
+            {{ scope.row.ytdChangeRate > 0 ? '+' : '' }}{{ scope.row.ytdChangeRate }}%
+          </span>
+          <span v-else>-</span>
+        </template>
+      </el-table-column>
       <el-table-column label="涨跌" align="center" prop="priceChange" width="90">
         <template #default="scope">
           <span v-if="scope.row.priceChange != null"

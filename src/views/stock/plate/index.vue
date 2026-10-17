@@ -288,6 +288,9 @@ const activeTab = ref('industry')
 const industryTreeData = ref([])
 const conceptList = ref([])
 const currentPlate = ref(null)
+const industryRequestId = ref(0)
+const conceptRequestId = ref(0)
+const plateStockRequestId = ref(0)
 
 // 关联股票相关
 const plateStockLoading = ref(false)
@@ -333,14 +336,18 @@ const conceptTotal = ref(0)
 // ==================== 数据加载 ====================
 
 function loadIndustryList() {
+  const reqId = ++industryRequestId.value
   listPlate({ ...queryParams, plateType: 'INDUSTRY', pageNum: industryQuery.pageNum, pageSize: industryQuery.pageSize }).then(response => {
+    if (reqId !== industryRequestId.value) return
     industryTreeData.value = response.rows || []
     industryTotal.value = response.total || 0
   })
 }
 
 function loadConceptList() {
+  const reqId = ++conceptRequestId.value
   listPlate({ ...queryParams, plateType: 'CONCEPT', pageNum: conceptQuery.pageNum, pageSize: conceptQuery.pageSize }).then(response => {
+    if (reqId !== conceptRequestId.value) return
     conceptList.value = response.rows || []
     conceptTotal.value = response.total || 0
   })
@@ -350,11 +357,13 @@ function loadPlateStocks() {
   if (!currentPlate.value) return
   plateStockLoading.value = true
   plateStockQuery.plateCode = currentPlate.value.plateCode
+  const reqId = ++plateStockRequestId.value
   getPlateStocks(plateStockQuery).then(response => {
+    if (reqId !== plateStockRequestId.value) return
     plateStockList.value = response.rows || []
     plateStockTotal.value = response.total || 0
   }).finally(() => {
-    plateStockLoading.value = false
+    if (reqId === plateStockRequestId.value) plateStockLoading.value = false
   })
 }
 

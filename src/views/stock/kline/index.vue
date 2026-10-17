@@ -72,7 +72,8 @@ export default {
       dateRange: [fmt(start), fmt(today)],
       klineData: [],
       chart: null,
-      suggestTimer: null             // autocomplete 防抖计时器
+      suggestTimer: null,            // autocomplete 防抖计时器
+      klineRequestId: 0              // 查询请求序号，防止竞态时旧响应覆盖新结果
     }
   },
   computed: {
@@ -98,6 +99,7 @@ export default {
     }
   },
   beforeDestroy() {
+    if (this.suggestTimer) clearTimeout(this.suggestTimer)
     window.removeEventListener('resize', this.handleResize)
     if (this.chart) {
       this.chart.dispose()
@@ -156,9 +158,22 @@ export default {
         params.startDate = this.dateRange[0]
         params.endDate = this.dateRange[1]
       }
+      const reqId = ++this.klineRequestId
       queryKline(params).then(response => {
-        this.klineData = response.data
-        this.$nextTick(() => { this.renderChart() })
+        // 丢弃过期响应，避免快速切换股票时旧 K 线覆盖新结果
+        if (reqId !== this.klineRequestId) return
+        this.klineData = response.data || []
+        this.$nextTick(() => {
+          // 无数据时 v-if 移除 chart 容器，需先销毁旧 echarts 实例，否则下次渲染会操作已脱离文档的节点
+          if (this.klineData.length === 0) {
+            if (this.chart) {
+              this.chart.dispose()
+              this.chart = null
+            }
+            return
+          }
+          this.renderChart()
+        })
       })
     },
     handleResize() {

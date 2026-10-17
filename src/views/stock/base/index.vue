@@ -363,6 +363,7 @@ const stockList = ref([])
 const open = ref(false)
 const groupOpen = ref(false)
 const loading = ref(true)
+const listRequestId = ref(0)
 const showSearch = ref(true)
 const ids = ref([])
 const selectedStockCodes = ref([])
@@ -442,11 +443,14 @@ function buildQueryParams() {
 /** 查询股票基础列表 */
 function getList() {
   loading.value = true
+  const reqId = ++listRequestId.value
   listStock(buildQueryParams()).then(response => {
+    // 丢弃过期响应，避免快速切换筛选条件时旧结果覆盖新结果
+    if (reqId !== listRequestId.value) return
     stockList.value = response.rows
     total.value = response.total
   }).finally(() => {
-    loading.value = false
+    if (reqId === listRequestId.value) loading.value = false
   })
 }
 

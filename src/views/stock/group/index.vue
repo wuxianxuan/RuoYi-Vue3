@@ -81,16 +81,20 @@
           <el-input v-model="addStockQuery.stockName" placeholder="请输入股票名称" clearable @keyup.enter="handleAddStockQuery"/>
         </el-form-item>
         <el-form-item label="市场" prop="market">
-          <el-input v-model="addStockQuery.market" placeholder="SH/SZ/BJ/HK/US" clearable @keyup.enter="handleAddStockQuery"/>
+          <el-select v-model="addStockQuery.market" placeholder="请选择市场" clearable>
+            <el-option v-for="m in marketOptions" :key="m.value" :label="m.label" :value="m.value" />
+          </el-select>
         </el-form-item>
-        <el-form-item label="行业" prop="industryId">
+        <el-form-item label="行业" prop="industryIds">
           <el-tree-select
-            v-model="addStockQuery.industryId"
+            v-model="addStockQuery.industryIds"
             :data="industryTreeData"
             :props="{ label: 'plateName', value: 'id', children: 'children' }"
             placeholder="请选择行业"
             clearable
+            multiple
             check-strictly
+            filterable
             :render-after-expand="false"
             style="width: 180px"
           />
@@ -166,9 +170,13 @@ import { listGroup, getGroup, delGroup, addGroup, updateGroup, getGroupStocks, a
 import { useStock } from "@/composables/useStock"
 
 const { proxy } = getCurrentInstance()
-const { industryTreeData, conceptOptions, loadFilters, goKline } = useStock()
+const { industryTreeData, conceptOptions, loadFilters, goKline, MARKET_OPTIONS } = useStock()
+const marketOptions = MARKET_OPTIONS
 
 const loading = ref(true)
+const listRequestId = ref(0)
+const addStockRequestId = ref(0)
+const detailStockRequestId = ref(0)
 const ids = ref([])
 const single = ref(true)
 const multiple = ref(true)
@@ -193,7 +201,7 @@ const addStockQuery = reactive({
   stockCode: undefined,
   stockName: undefined,
   market: undefined,
-  industryId: undefined,
+  industryIds: [],
   conceptIds: []
 })
 
@@ -226,11 +234,13 @@ const { queryParams, form, rules } = toRefs(data)
 /** 查询分组列表 */
 function getList() {
   loading.value = true
+  const reqId = ++listRequestId.value
   listGroup(queryParams.value).then(response => {
+    if (reqId !== listRequestId.value) return
     groupList.value = response.rows
     total.value = response.total
   }).finally(() => {
-    loading.value = false
+    if (reqId === listRequestId.value) loading.value = false
   })
 }
 
@@ -330,7 +340,7 @@ function handleAddStocks(row) {
   addStockQuery.stockCode = undefined
   addStockQuery.stockName = undefined
   addStockQuery.market = undefined
-  addStockQuery.industryId = undefined
+  addStockQuery.industryIds = []
   addStockQuery.conceptIds = []
   addSelectedIds.value = []
   addStockOpen.value = true
@@ -339,11 +349,13 @@ function handleAddStocks(row) {
 /** 加载可选股票列表（排除已添加的） */
 function loadAddStocks() {
   addStockLoading.value = true
+  const reqId = ++addStockRequestId.value
   listExcludeStocks(currentGroupId.value, addStockQuery).then(response => {
+    if (reqId !== addStockRequestId.value) return
     addStockList.value = response.rows
     addStockTotal.value = response.total
   }).finally(() => {
-    addStockLoading.value = false
+    if (reqId === addStockRequestId.value) addStockLoading.value = false
   })
 }
 
@@ -358,7 +370,7 @@ function resetAddStockQuery() {
   addStockQuery.stockCode = undefined
   addStockQuery.stockName = undefined
   addStockQuery.market = undefined
-  addStockQuery.industryId = undefined
+  addStockQuery.industryIds = []
   addStockQuery.conceptIds = []
   handleAddStockQuery()
 }
@@ -395,11 +407,13 @@ function handleStockList(row) {
 /** 加载分组下的股票列表 */
 function loadDetailStocks() {
   detailStockLoading.value = true
+  const reqId = ++detailStockRequestId.value
   getGroupStocks(detailStockQuery).then(response => {
+    if (reqId !== detailStockRequestId.value) return
     detailStockList.value = response.rows || []
     detailStockTotal.value = response.total || 0
   }).finally(() => {
-    detailStockLoading.value = false
+    if (reqId === detailStockRequestId.value) detailStockLoading.value = false
   })
 }
 

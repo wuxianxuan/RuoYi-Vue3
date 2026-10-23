@@ -88,6 +88,12 @@
                 <el-descriptions-item label="备注" :span="2">{{ currentPlate.remark || '-' }}</el-descriptions-item>
               </el-descriptions>
 
+              <div v-loading="trendLoading" style="margin-top: 16px;">
+                <div style="font-weight: bold; margin-bottom: 8px;">趋势图</div>
+                <div v-show="trendData.length > 0" ref="trendChartIndustryRef" style="width:100%;height:300px;"></div>
+                <el-empty v-if="trendData.length === 0" description="暂无趋势数据" :image-size="60" />
+              </div>
+
               <div style="margin-top: 16px; display: flex; justify-content: space-between; align-items: center;">
                 <span style="font-weight: bold;">关联股票</span>
                 <el-button type="primary" size="small" icon="Plus" @click="handleBatchAddStocks">批量添加</el-button>
@@ -186,6 +192,12 @@
                 <el-descriptions-item label="备注">{{ currentPlate.remark || '-' }}</el-descriptions-item>
               </el-descriptions>
 
+              <div v-loading="trendLoading" style="margin-top: 16px;">
+                <div style="font-weight: bold; margin-bottom: 8px;">趋势图</div>
+                <div v-show="trendData.length > 0" ref="trendChartConceptRef" style="width:100%;height:300px;"></div>
+                <el-empty v-if="trendData.length === 0" description="暂无趋势数据" :image-size="60" />
+              </div>
+
               <div style="margin-top: 16px; display: flex; justify-content: space-between; align-items: center;">
                 <span style="font-weight: bold;">关联股票</span>
                 <el-button type="primary" size="small" icon="Plus" @click="handleBatchAddStocks">批量添加</el-button>
@@ -280,7 +292,8 @@
 </template>
 
 <script setup name="StockPlate">
-import { addPlate, updatePlate, delPlate, listPlate, getPlateStocks, addPlateStocks, delPlateStocks, parseStockCodes, updatePlateFocus } from "@/api/stock/plate"
+import * as echarts from 'echarts'
+import { addPlate, updatePlate, delPlate, listPlate, getPlateStocks, addPlateStocks, delPlateStocks, parseStockCodes, updatePlateFocus, getPlateTrend } from "@/api/stock/plate"
 
 const { proxy } = getCurrentInstance()
 
@@ -291,6 +304,14 @@ const currentPlate = ref(null)
 const industryRequestId = ref(0)
 const conceptRequestId = ref(0)
 const plateStockRequestId = ref(0)
+
+// 板块趋势图相关
+const trendLoading = ref(false)
+const trendData = ref([])
+const trendRequestId = ref(0)
+const trendChartIndustryRef = ref(null)
+const trendChartConceptRef = ref(null)
+let trendChart = null
 
 // 关联股票相关
 const plateStockLoading = ref(false)
@@ -367,12 +388,112 @@ function loadPlateStocks() {
   })
 }
 
+// ==================== 板块趋势图 ====================
+
+function loadPlateTrend() {
+  const plate = currentPlate.value
+  if (!plate || !plate.plateName) return
+  trendLoading.value = true
+  const reqId = ++trendRequestId.value
+  getPlateTrend({ plateType: plate.plateType, plateName: plate.plateName }).then(response => {
+    if (reqId !== trendRequestId.value) return
+    trendData.value = response.data || []
+    nextTick(() => {
+      if (trendData.value.length === 0) {
+        disposeTrendChart()
+        return
+      }
+      renderTrendChart()
+    })
+  }).finally(() => {
+    if (reqId === trendRequestId.value) trendLoading.value = false
+  })
+}
+
+function disposeTrendChart() {
+  if (trendChart) {
+    trendChart.dispose()
+    trendChart = null
+  }
+}
+
+function renderTrendChart() {
+  const el = currentPlate.value && currentPlate.value.plateType === 'CONCEPT'
+    ? trendChartConceptRef.value
+    : trendChartIndustryRef.value
+  if (!el) return
+  disposeTrendChart()
+  trendChart = echarts.init(el)
+
+  const data = trendData.value
+  const dates = data.map(d => (d.tradeDate || '').slice(0, 10))
+  // 每点 [x=索引, y=指数, 涨跌幅] —— 涨跌幅作为 visualMap 的着色维度
+  const values = data.map((d, i) => [i, d.price, d.tradeZdf])
+
+  trendChart.setOption({
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: { type: 'cross' },
+      formatter: (params) => {
+        const p = Array.isArray(params) ? params[0] : params
+        if (!p) return ''
+        const i = p.dataIndex
+        const d = data[i]
+        if (!d) return ''
+        const zdf = d.tradeZdf == null ? '—' : d.tradeZdf + '%'
+        return `${dates[i]}<br/>板块指数：${d.price == null ? '—' : d.price}<br/>涨跌幅：${zdf}`
+      }
+    },
+    grid: { left: '6%', right: '5%', top: '10%', bottom: '15%' },
+    xAxis: {
+      type: 'value',
+      minInterval: 1,
+      axisLabel: { formatter: val => dates[Math.round(val)] || '' }
+    },
+    yAxis: { type: 'value', name: '板块指数', scale: true },
+    visualMap: {
+      show: false,
+      dimension: 2,
+      pieces: [
+        { lt: 0, color: '#14b143' },
+        { gte: 0, color: '#ef232a' }
+      ]
+    },
+    dataZoom: [
+      { type: 'inside', start: 0, end: 100 },
+      { type: 'slider', start: 0, end: 100, bottom: 5 }
+    ],
+    series: [{
+      name: '板块指数',
+      type: 'line',
+      data: values,
+      showSymbol: false,
+      lineStyle: { width: 2 }
+    }]
+  })
+}
+
+function handleTrendResize() {
+  if (trendChart) trendChart.resize()
+}
+
+onMounted(() => {
+  window.addEventListener('resize', handleTrendResize)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', handleTrendResize)
+  disposeTrendChart()
+})
+
 // ==================== Tab 切换 ====================
 
 function handleTabClick() {
   currentPlate.value = null
   plateStockList.value = []
   plateStockTotal.value = 0
+  trendData.value = []
+  disposeTrendChart()
 }
 
 // ==================== 查询过滤 ====================
@@ -403,6 +524,7 @@ function handleIndustryNodeClick(data) {
   currentPlate.value = data
   plateStockQuery.pageNum = 1
   loadPlateStocks()
+  loadPlateTrend()
 }
 
 // ==================== 概念行点击 ====================
@@ -412,6 +534,7 @@ function handleConceptRowClick(row) {
     currentPlate.value = row
     plateStockQuery.pageNum = 1
     loadPlateStocks()
+    loadPlateTrend()
   }
 }
 

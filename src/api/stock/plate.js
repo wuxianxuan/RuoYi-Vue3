@@ -103,3 +103,12 @@ export function updatePlateFocus(ids, focusFlag) {
     data: { ids, focusFlag }
   })
 }
+
+// 查询板块历史趋势（板块指数/涨跌幅/资金流）
+export function getPlateTrend(query) {
+  return request({
+    url: '/stock/plate/trend',
+    method: 'get',
+    params: query
+  })
+}

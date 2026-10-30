@@ -137,9 +137,26 @@
     <!-- 股票列表弹窗 -->
     <el-dialog :title="currentGroupName + ' - 股票列表'" v-model="detailStockOpen" width="900px" append-to-body @opened="loadDetailStocks">
       <el-table v-loading="detailStockLoading" :data="detailStockList" max-height="400">
-        <el-table-column label="股票代码" align="center" prop="stockCode" width="120" />
-        <el-table-column label="股票名称" align="center" prop="stockName" width="150" />
-        <el-table-column label="市场" align="center" prop="market" width="120" />
+        <el-table-column label="股票代码" align="center" prop="stockCode" width="110" />
+        <el-table-column label="股票名称" align="center" prop="stockName" width="130" :show-overflow-tooltip="true" />
+        <el-table-column label="市场" align="center" prop="market" width="80" />
+        <el-table-column label="现价" align="center" prop="currentPrice" width="90" />
+        <el-table-column label="涨跌幅" align="center" prop="changeRate" width="90">
+          <template #default="scope">
+            <span :style="{ color: rateColor(scope.row.changeRate) }">{{ rateText(scope.row.changeRate) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column align="center" width="110">
+          <template #header>
+            <span title="来自波段状态：阶段低点与 2ATR 回撤位取高者，跌破视为波段结束">止损价</span>
+          </template>
+          <template #default="scope">
+            <span v-if="scope.row.stopPrice != null" :style="{ color: isBelowStop(scope.row) ? '#f56c6c' : '' }">
+              {{ Number(scope.row.stopPrice).toFixed(2) }}
+            </span>
+            <span v-else style="color: #909399">-</span>
+          </template>
+        </el-table-column>
         <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="160">
           <template #default="scope">
             <el-button link type="primary" icon="TrendCharts" @click="handleGoKline(scope.row)">K线</el-button>
@@ -420,6 +437,27 @@ function loadDetailStocks() {
 /** 在新标签页打开K线查询 */
 function handleGoKline(row) {
   goKline(row)
+}
+
+/** 涨跌幅颜色：红涨绿跌 */
+function rateColor(rate) {
+  const v = Number(rate)
+  if (rate === null || rate === undefined || isNaN(v) || v === 0) return ''
+  return v > 0 ? '#f56c6c' : '#67c23a'
+}
+
+/** 涨跌幅文本，空值显示 - */
+function rateText(rate) {
+  const v = Number(rate)
+  if (rate === null || rate === undefined || isNaN(v)) return '-'
+  return (v > 0 ? '+' : '') + v.toFixed(2) + '%'
+}
+
+/** 现价是否已跌破止损价（跌破标红提醒） */
+function isBelowStop(row) {
+  const stop = Number(row.stopPrice)
+  const price = Number(row.currentPrice)
+  return stop > 0 && price > 0 && price <= stop
 }
 
 /** 移除股票 */

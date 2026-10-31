@@ -17,29 +17,12 @@ export function getStock(id) {
   })
 }
 
-// 新增股票基础
-export function addStock(data) {
+// 受限编辑：只修改备注和所属分组
+export function updateStockProfile(data) {
   return request({
-    url: '/stock/base',
-    method: 'post',
-    data: data
-  })
-}
-
-// 修改股票基础
-export function updateStock(data) {
-  return request({
-    url: '/stock/base',
+    url: '/stock/base/profile',
     method: 'put',
     data: data
-  })
-}
-
-// 删除股票基础
-export function delStock(id) {
-  return request({
-    url: '/stock/base/' + id,
-    method: 'delete'
   })
 }
 

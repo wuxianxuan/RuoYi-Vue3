@@ -15,9 +15,6 @@
         <el-button type="primary" plain icon="Plus" @click="handleAdd">新增</el-button>
       </el-col>
       <el-col :span="1.5">
-        <el-button type="success" plain icon="Edit" :disabled="single" @click="handleUpdate">修改</el-button>
-      </el-col>
-      <el-col :span="1.5">
         <el-button type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete">删除</el-button>
       </el-col>
       <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
@@ -27,9 +24,9 @@
       <el-table-column type="selection" width="55" align="center" />
       <el-table-column label="分组名称" align="center" prop="groupName" :show-overflow-tooltip="true" />
       <el-table-column label="备注" align="center" prop="remark" :show-overflow-tooltip="true" />
-      <el-table-column label="创建时间" align="center" prop="createTime" width="180">
+      <el-table-column label="更新时间" align="center" prop="updateTime" width="180">
         <template #default="scope">
-          <span>{{ parseTime(scope.row.createTime, '{y}-{m}-{d} {h}:{i}:{s}') }}</span>
+          <span>{{ parseTime(scope.row.updateTime, '{y}-{m}-{d} {h}:{i}:{s}') || '-' }}</span>
         </template>
       </el-table-column>
       <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="200">
@@ -56,9 +53,6 @@
         <el-form-item label="分组名称" prop="groupName">
           <el-input v-model="form.groupName" placeholder="请输入分组名称" />
         </el-form-item>
-        <el-form-item label="排序" prop="sortOrder">
-          <el-input-number v-model="form.sortOrder" :min="0" controls-position="right" />
-        </el-form-item>
         <el-form-item label="备注" prop="remark">
           <el-input v-model="form.remark" type="textarea" placeholder="请输入备注" />
         </el-form-item>
@@ -83,25 +77,6 @@
         <el-form-item label="市场" prop="market">
           <el-select v-model="addStockQuery.market" placeholder="请选择市场" clearable>
             <el-option v-for="m in marketOptions" :key="m.value" :label="m.label" :value="m.value" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="行业" prop="industryIds">
-          <el-tree-select
-            v-model="addStockQuery.industryIds"
-            :data="industryTreeData"
-            :props="{ label: 'plateName', value: 'id', children: 'children' }"
-            placeholder="请选择行业"
-            clearable
-            multiple
-            check-strictly
-            filterable
-            :render-after-expand="false"
-            style="width: 180px"
-          />
-        </el-form-item>
-        <el-form-item label="概念" prop="conceptIds">
-          <el-select v-model="addStockQuery.conceptIds" multiple placeholder="请选择概念" clearable style="width: 200px">
-            <el-option v-for="c in conceptOptions" :key="c.id" :label="c.plateName" :value="c.id" />
           </el-select>
         </el-form-item>
         <el-form-item>
@@ -159,7 +134,7 @@
         </el-table-column>
         <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="160">
           <template #default="scope">
-            <el-button link type="primary" icon="TrendCharts" @click="handleGoKline(scope.row)">K线</el-button>
+            <el-button link type="primary" icon="TrendCharts" @click="openKline(scope.row)">走势</el-button>
             <el-button link type="danger" icon="Delete" @click="handleRemoveStock(scope.row)">删除</el-button>
           </template>
         </el-table-column>
@@ -179,23 +154,25 @@
         </div>
       </template>
     </el-dialog>
+
+    <StockKlineDialog ref="klineDialogRef" />
   </div>
 </template>
 
 <script setup name="StockGroup">
 import { listGroup, getGroup, delGroup, addGroup, updateGroup, getGroupStocks, addGroupStocks, delGroupStocks, listExcludeStocks } from "@/api/stock/group"
-import { useStock } from "@/composables/useStock"
+import { MARKET_OPTIONS } from "@/utils/stock/constants"
+import StockKlineDialog from "@/components/StockKlineDialog/index.vue"
 
 const { proxy } = getCurrentInstance()
-const { industryTreeData, conceptOptions, loadFilters, goKline, MARKET_OPTIONS } = useStock()
 const marketOptions = MARKET_OPTIONS
+const klineDialogRef = ref(null)
 
 const loading = ref(true)
 const listRequestId = ref(0)
 const addStockRequestId = ref(0)
 const detailStockRequestId = ref(0)
 const ids = ref([])
-const single = ref(true)
 const multiple = ref(true)
 const showSearch = ref(true)
 const total = ref(0)
@@ -217,9 +194,7 @@ const addStockQuery = reactive({
   pageSize: 10,
   stockCode: undefined,
   stockName: undefined,
-  market: undefined,
-  industryIds: [],
-  conceptIds: []
+  market: undefined
 })
 
 // 详情列表相关
@@ -272,7 +247,6 @@ function reset() {
   form.value = {
     id: undefined,
     groupName: undefined,
-    sortOrder: 0,
     remark: undefined
   }
   proxy.resetForm("groupRef")
@@ -293,7 +267,6 @@ function resetQuery() {
 /** 多选框选中数据 */
 function handleSelectionChange(selection) {
   ids.value = selection.map(item => item.id)
-  single.value = selection.length != 1
   multiple.value = !selection.length
 }
 
@@ -357,8 +330,6 @@ function handleAddStocks(row) {
   addStockQuery.stockCode = undefined
   addStockQuery.stockName = undefined
   addStockQuery.market = undefined
-  addStockQuery.industryIds = []
-  addStockQuery.conceptIds = []
   addSelectedIds.value = []
   addStockOpen.value = true
 }
@@ -387,8 +358,6 @@ function resetAddStockQuery() {
   addStockQuery.stockCode = undefined
   addStockQuery.stockName = undefined
   addStockQuery.market = undefined
-  addStockQuery.industryIds = []
-  addStockQuery.conceptIds = []
   handleAddStockQuery()
 }
 
@@ -435,8 +404,8 @@ function loadDetailStocks() {
 }
 
 /** 在新标签页打开K线查询 */
-function handleGoKline(row) {
-  goKline(row)
+function openKline(row) {
+  klineDialogRef.value.open(row)
 }
 
 /** 涨跌幅颜色：红涨绿跌 */
@@ -471,6 +440,5 @@ function handleRemoveStock(row) {
   }).catch(() => {})
 }
 
-loadFilters()
 getList()
 </script>

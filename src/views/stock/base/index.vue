@@ -355,9 +355,6 @@ function sourceTagType(source) {
   if (primary === '观察') return 'warning'
   if (primary === '量价') return 'primary'
   if (primary === '连涨') return 'success'
-  if (primary === '趋势') return 'success'
-  if (primary === '涨停') return 'danger'
-  if (primary === '解禁') return 'warning'
   return 'info'
 }
 

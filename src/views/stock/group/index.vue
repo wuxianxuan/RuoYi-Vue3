@@ -129,17 +129,6 @@
             <span :style="{ color: rateColor(scope.row.changeRate) }">{{ rateText(scope.row.changeRate) }}</span>
           </template>
         </el-table-column>
-        <el-table-column align="center" width="110">
-          <template #header>
-            <span title="来自波段状态：阶段低点与 2ATR 回撤位取高者，跌破视为波段结束">止损价</span>
-          </template>
-          <template #default="scope">
-            <span v-if="scope.row.stopPrice != null" :style="{ color: isBelowStop(scope.row) ? '#f56c6c' : '' }">
-              {{ Number(scope.row.stopPrice).toFixed(2) }}
-            </span>
-            <span v-else style="color: #909399">-</span>
-          </template>
-        </el-table-column>
         <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="160">
           <template #default="scope">
             <el-button link type="primary" icon="TrendCharts" @click="openKline(scope.row)">走势</el-button>
@@ -425,9 +414,6 @@ function sourceTagType(source) {
   if (primary === '观察') return 'warning'
   if (primary === '量价') return 'primary'
   if (primary === '连涨') return 'success'
-  if (primary === '趋势') return 'success'
-  if (primary === '涨停') return 'danger'
-  if (primary === '解禁') return 'warning'
   return 'info'
 }
 
@@ -442,13 +428,6 @@ function rateText(rate) {
   const v = Number(rate)
   if (rate === null || rate === undefined || isNaN(v)) return '-'
   return (v > 0 ? '+' : '') + v.toFixed(2) + '%'
-}
-
-/** 现价是否已跌破止损价（跌破标红提醒） */
-function isBelowStop(row) {
-  const stop = Number(row.stopPrice)
-  const price = Number(row.currentPrice)
-  return stop > 0 && price > 0 && price <= stop
 }
 
 /** 移除股票 */

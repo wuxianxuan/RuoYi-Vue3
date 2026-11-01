@@ -110,11 +110,19 @@
     </el-dialog>
 
     <!-- 股票列表弹窗 -->
-    <el-dialog :title="currentGroupName + ' - 股票列表'" v-model="detailStockOpen" width="900px" append-to-body @opened="loadDetailStocks">
+    <el-dialog :title="currentGroupName + ' - 股票列表'" v-model="detailStockOpen" width="1000px" append-to-body @opened="loadDetailStocks">
       <el-table v-loading="detailStockLoading" :data="detailStockList" max-height="400">
         <el-table-column label="股票代码" align="center" prop="stockCode" width="110" />
         <el-table-column label="股票名称" align="center" prop="stockName" width="130" :show-overflow-tooltip="true" />
         <el-table-column label="市场" align="center" prop="market" width="80" />
+        <el-table-column label="来源" align="center" prop="recommendSource" width="100">
+          <template #default="scope">
+            <el-tag v-if="scope.row.recommendSource" size="small" :type="sourceTagType(scope.row.recommendSource)">
+              {{ scope.row.recommendSource }}
+            </el-tag>
+            <span v-else>-</span>
+          </template>
+        </el-table-column>
         <el-table-column label="现价" align="center" prop="currentPrice" width="90" />
         <el-table-column label="涨跌幅" align="center" prop="changeRate" width="90">
           <template #default="scope">
@@ -409,6 +417,20 @@ function openKline(row) {
 }
 
 /** 涨跌幅颜色：红涨绿跌 */
+function sourceTagType(source) {
+  if (!source) return 'info'
+  const primary = source.split('/')[0]
+  if (primary === '首板') return 'danger'
+  if (primary === '小幅') return 'success'
+  if (primary === '观察') return 'warning'
+  if (primary === '量价') return 'primary'
+  if (primary === '连涨') return 'success'
+  if (primary === '趋势') return 'success'
+  if (primary === '涨停') return 'danger'
+  if (primary === '解禁') return 'warning'
+  return 'info'
+}
+
 function rateColor(rate) {
   const v = Number(rate)
   if (rate === null || rate === undefined || isNaN(v) || v === 0) return ''

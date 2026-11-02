@@ -409,7 +409,6 @@ function openKline(row) {
 function sourceTagType(source) {
   if (!source) return 'info'
   const primary = source.split('/')[0]
-  if (primary === '小幅') return 'success'
   if (primary === '量价') return 'primary'
   if (primary === '连涨') return 'success'
   return 'info'

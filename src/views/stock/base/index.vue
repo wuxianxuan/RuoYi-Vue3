@@ -124,7 +124,6 @@
           <span v-else>-</span>
         </template>
       </el-table-column>
-      <el-table-column label="备注" align="center" prop="remark" :show-overflow-tooltip="true" min-width="120" />
       <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="150">
         <template #default="scope">
           <el-button link type="primary" icon="TrendCharts" @click="openKline(scope.row)">走势</el-button>
@@ -141,7 +140,7 @@
       @pagination="getList"
     />
 
-    <!-- 修改：只允许改备注和所属分组 -->
+    <!-- 修改：只允许修改所属分组 -->
     <el-dialog title="修改股票" v-model="open" width="560px" append-to-body>
       <el-descriptions :column="2" border size="small" class="stock-summary">
         <el-descriptions-item label="股票代码">{{ form.stockCode || '-' }}</el-descriptions-item>
@@ -154,9 +153,6 @@
           <el-select v-model="form.groupIds" multiple filterable placeholder="请选择所属分组" style="width: 100%">
             <el-option v-for="g in groupOptions" :key="g.id" :label="g.groupName" :value="g.id" />
           </el-select>
-        </el-form-item>
-        <el-form-item label="备注" prop="remark">
-          <el-input v-model="form.remark" type="textarea" :rows="3" placeholder="请输入备注" maxlength="500" show-word-limit />
         </el-form-item>
       </el-form>
       <template #footer>
@@ -276,8 +272,7 @@ function handleUpdate(row) {
     stockName: row.stockName,
     market: row.market,
     currentPrice: row.currentPrice,
-    groupIds: [],
-    remark: row.remark
+    groupIds: []
   }
   getStock(row.id).then(response => {
     const stock = response.data || {}
@@ -287,8 +282,7 @@ function handleUpdate(row) {
       stockName: stock.stockName,
       market: stock.market,
       currentPrice: stock.currentPrice,
-      groupIds: [],
-      remark: stock.remark
+      groupIds: []
     }
     getStockGroups(stock.stockCode).then(res => {
       form.value.groupIds = res.data || []
@@ -300,7 +294,6 @@ function handleUpdate(row) {
 function submitForm() {
   updateStockProfile({
     id: form.value.id,
-    remark: form.value.remark,
     groupIds: form.value.groupIds || []
   }).then(() => {
     proxy.$modal.msgSuccess("修改成功")

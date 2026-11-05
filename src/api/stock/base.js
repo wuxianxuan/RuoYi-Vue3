@@ -17,7 +17,7 @@ export function getStock(id) {
   })
 }
 
-// 受限编辑：只修改备注和所属分组
+// 受限编辑：只修改所属分组
 export function updateStockProfile(data) {
   return request({
     url: '/stock/base/profile',

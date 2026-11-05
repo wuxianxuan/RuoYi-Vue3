@@ -79,6 +79,15 @@ export function delGroupStocks(groupId, stockCodes) {
   })
 }
 
+// 从 TXT 解析出的股票代码导入分组
+export function importGroupStocks(groupId, stockCodes) {
+  return request({
+    url: '/stock/group/' + groupId + '/stocks/import',
+    method: 'post',
+    data: stockCodes
+  })
+}
+
 // 查询不在该分组的股票（用于新增弹窗）
 export function listExcludeStocks(groupId, query) {
   return request({

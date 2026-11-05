@@ -90,7 +90,6 @@
         <el-table-column label="股票代码" align="center" prop="stockCode" width="120" />
         <el-table-column label="股票名称" align="center" prop="stockName" width="150" />
         <el-table-column label="市场" align="center" prop="market" width="120" />
-        <el-table-column label="备注" align="center" prop="remark" :show-overflow-tooltip="true" />
       </el-table>
 
       <pagination
@@ -110,11 +109,16 @@
     </el-dialog>
 
     <!-- 股票列表弹窗 -->
-    <el-dialog :title="currentGroupName + ' - 股票列表'" v-model="detailStockOpen" width="1000px" append-to-body @opened="loadDetailStocks">
+    <el-dialog :title="currentGroupName + ' - 股票列表' + (currentGroupName === '观察池' ? '（按入池时间倒序）' : '')" v-model="detailStockOpen" width="1000px" append-to-body @opened="loadDetailStocks">
       <el-table v-loading="detailStockLoading" :data="detailStockList" max-height="400">
         <el-table-column label="股票代码" align="center" prop="stockCode" width="110" />
         <el-table-column label="股票名称" align="center" prop="stockName" width="130" :show-overflow-tooltip="true" />
         <el-table-column label="市场" align="center" prop="market" width="80" />
+        <el-table-column v-if="currentGroupName === '观察池'" label="入池时间" align="center" prop="groupCreateTime" width="120">
+          <template #default="scope">
+            <span>{{ parseTime(scope.row.groupCreateTime, '{y}-{m}-{d}') || '-' }}</span>
+          </template>
+        </el-table-column>
         <el-table-column label="来源" align="center" prop="recommendSource" width="100">
           <template #default="scope">
             <el-tag v-if="scope.row.recommendSource" size="small" :type="sourceTagType(scope.row.recommendSource)">
@@ -147,6 +151,9 @@
 
       <template #footer>
         <div class="dialog-footer">
+          <el-button type="warning" plain icon="Download" @click="handleExportGroupStocks">导出TXT</el-button>
+          <el-button type="primary" plain icon="Upload" @click="triggerImportGroupStocks">导入TXT/SEL</el-button>
+          <input ref="importFileRef" type="file" accept=".txt,.sel" style="display:none" @change="handleImportGroupStocks" />
           <el-button @click="detailStockOpen = false">关 闭</el-button>
         </div>
       </template>
@@ -157,13 +164,14 @@
 </template>
 
 <script setup name="StockGroup">
-import { listGroup, getGroup, delGroup, addGroup, updateGroup, getGroupStocks, addGroupStocks, delGroupStocks, listExcludeStocks } from "@/api/stock/group"
+import { listGroup, getGroup, delGroup, addGroup, updateGroup, getGroupStocks, addGroupStocks, delGroupStocks, listExcludeStocks, importGroupStocks } from "@/api/stock/group"
 import { MARKET_OPTIONS } from "@/utils/stock/constants"
 import StockKlineDialog from "@/components/StockKlineDialog/index.vue"
 
 const { proxy } = getCurrentInstance()
 const marketOptions = MARKET_OPTIONS
 const klineDialogRef = ref(null)
+const importFileRef = ref(null)
 
 const loading = ref(true)
 const listRequestId = ref(0)
@@ -385,6 +393,112 @@ function handleStockList(row) {
   detailStockQuery.pageNum = 1
   detailStockQuery.groupId = row.id
   detailStockOpen.value = true
+}
+
+/** 导出当前分组的股票代码（TXT，一行一个） */
+function handleExportGroupStocks() {
+  proxy.download(`stock/group/${currentGroupId.value}/stocks/exportTxt`, {}, `${currentGroupName.value}_股票_${new Date().getTime()}.txt`)
+}
+
+/** 触发 TXT 文件选择 */
+function triggerImportGroupStocks() {
+  if (importFileRef.value) {
+    importFileRef.value.click()
+  }
+}
+
+/** 读取 TXT/SEL，提取 6 位股票代码后导入当前分组 */
+function handleImportGroupStocks(event) {
+  const file = event.target.files && event.target.files[0]
+  if (!file) return
+  const reader = new FileReader()
+  reader.onload = e => {
+    const codes = extractStockCodes(e.target.result)
+    if (!codes.length) {
+      proxy.$modal.msgWarning('未解析到股票代码（支持 .txt / .sel）')
+      return
+    }
+    importGroupStocks(currentGroupId.value, codes).then(res => {
+      proxy.$modal.msgSuccess(res.msg || `导入 ${codes.length} 个代码`)
+      detailStockQuery.pageNum = 1
+      loadDetailStocks()
+      getList()
+    }).catch(() => {})
+  }
+  reader.readAsArrayBuffer(file)
+  event.target.value = ''
+}
+
+/** 兼容文本/二进制 SEL：UTF-8/GBK/UTF-16、ASCII 代码串、4 字节整数 */
+function extractStockCodes(buffer) {
+  const textCodes = new Set()
+  const codes = new Set()
+  const bytes = new Uint8Array(buffer)
+  const addCode = code => {
+    if (isPlausibleStockCode(code) && codes.size < 10000) {
+      codes.add(code)
+    }
+  }
+  const addTextCode = code => {
+    if (isPlausibleStockCode(code) && textCodes.size < 10000) {
+      textCodes.add(code)
+    }
+  }
+  const addFromText = text => {
+    text.split(/[^0-9]+/).forEach(token => {
+      if (token.length === 6) {
+        addTextCode(token)
+      } else if (token.length === 7 && (token[0] === '0' || token[0] === '1')) {
+        // 兼容“市场位 0/1 + 6位代码”的 7 位格式（如 1600000）
+        addTextCode(token.slice(1))
+      }
+    })
+  }
+
+  // 1) 按单字节转 Latin-1，可保留 ASCII 数字串
+  let latin = ''
+  for (let i = 0; i < bytes.length; i++) {
+    latin += String.fromCharCode(bytes[i])
+  }
+  addFromText(latin)
+
+  // 2) 常见文本编码
+  for (const encoding of ['utf-8', 'gbk', 'utf-16le', 'utf-16be']) {
+    try {
+      addFromText(new TextDecoder(encoding).decode(bytes))
+    } catch (e) {
+      // 浏览器不支持该编码时忽略
+    }
+  }
+
+  // 文本里已经解析到代码，直接返回，避免二进制扫描引入误判
+  if (textCodes.size > 0) {
+    return [...textCodes]
+  }
+
+  // 3) 部分二进制 SEL 直接用 4 字节整数存代码，按小端/大端各扫一遍
+  const view = new DataView(buffer)
+  for (let i = 0; i + 4 <= bytes.length; i++) {
+    const le = view.getUint32(i, true)
+    const be = view.getUint32(i, false)
+    addCode(String(le).padStart(6, '0'))
+    addCode(String(be).padStart(6, '0'))
+  }
+  return [...codes]
+}
+
+/** 过滤明显不像 A 股代码的数字，减少二进制误判 */
+function isPlausibleStockCode(code) {
+  if (!/^\d{6}$/.test(code)) return false
+  const n = Number(code)
+  return (n >= 1 && n <= 3999)
+    || (n >= 300000 && n <= 301999)
+    || (n >= 600000 && n <= 605999)
+    || (n >= 688000 && n <= 689999)
+    || (n >= 430000 && n <= 439999)
+    || (n >= 830000 && n <= 839999)
+    || (n >= 870000 && n <= 879999)
+    || (n >= 920000 && n <= 920999)
 }
 
 /** 加载分组下的股票列表 */

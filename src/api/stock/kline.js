@@ -8,3 +8,12 @@ export function queryKline(query) {
     params: query
   })
 }
+
+// 查询日期区间内的市场涨跌宽度（日K tooltip 使用）
+export function queryBreadth(query) {
+  return request({
+    url: '/stock/kline/breadth',
+    method: 'get',
+    params: query
+  })
+}

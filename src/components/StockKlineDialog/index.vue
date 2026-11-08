@@ -39,12 +39,13 @@
 
 <script setup>
 import * as echarts from 'echarts'
-import { queryKline } from '@/api/stock/kline'
+import { queryKline, queryBreadth } from '@/api/stock/kline'
 
 const visible = ref(false)
 const loading = ref(false)
 const stock = ref(null)
 const bars = ref([])
+const breadthMap = ref({})
 const emptyText = ref('暂无K线数据')
 const chartRef = ref(null)
 let chart = null
@@ -60,6 +61,7 @@ function open(row) {
   stock.value = { ...row }
   visible.value = true
   bars.value = []
+  breadthMap.value = {}
   emptyText.value = '暂无K线数据'
   nextTick(() => load())
 }
@@ -70,14 +72,27 @@ function load() {
   const start = new Date()
   start.setMonth(start.getMonth() - 3)
   const reqId = ++requestId
-  loading.value = true
-  queryKline({
+  const params = {
     stockCode: stock.value.stockCode,
     klineType: 'D',
     startDate: fmt(start),
     endDate: fmt(end)
-  }).then(res => {
+  }
+  loading.value = true
+  // 宽度接口失败不影响K线展示
+  const breadthReq = queryBreadth({
+    startDate: params.startDate,
+    endDate: params.endDate
+  }).catch(() => ({ data: [] }))
+  Promise.all([queryKline(params), breadthReq]).then(([res, breadthRes]) => {
     if (reqId !== requestId) return
+    const breadth = {}
+    ;(breadthRes.data || []).forEach(item => {
+      if (item.tradeDate) {
+        breadth[String(item.tradeDate).substring(0, 10)] = item
+      }
+    })
+    breadthMap.value = breadth
     const list = (res.data || [])
       .filter(k => k.tradeTime && k.closePrice != null)
       .sort((a, b) => String(a.tradeTime).localeCompare(String(b.tradeTime)))
@@ -93,6 +108,7 @@ function load() {
   }).catch(() => {
     if (reqId === requestId) {
       bars.value = []
+      breadthMap.value = {}
       emptyText.value = 'K线加载失败'
       disposeChart()
     }
@@ -124,6 +140,7 @@ function renderChart() {
   const ma5 = movingAverage(closes, 5)
   const ma10 = movingAverage(closes, 10)
   const ma20 = movingAverage(closes, 20)
+  const breadth = breadthMap.value
 
   chart.setOption({
     animation: false,
@@ -143,13 +160,18 @@ function renderChart() {
         const k = data[idx]
         if (!k) return ''
         const prev = idx > 0 ? num(data[idx - 1].closePrice) : num(k.openPrice)
-        const change = prev > 0 ? ((num(k.closePrice) - prev) / prev * 100).toFixed(2) : '-'
+        const changeValue = prev > 0 ? (num(k.closePrice) - prev) / prev * 100 : null
+        const change = changeValue == null ? '-' : changeValue.toFixed(2)
+        const changeColor = changeValue > 0 ? '#e4393c' : changeValue < 0 ? '#1ca01c' : '#606266'
+        const b = breadth[dates[idx]]
+        const breadthLine = formatBreadth(b)
         return [
           `<b>${dates[idx]}</b>`,
           `开 ${fmtNum(k.openPrice)}　收 ${fmtNum(k.closePrice)}`,
           `高 ${fmtNum(k.highPrice)}　低 ${fmtNum(k.lowPrice)}`,
-          `涨跌幅 ${change}%`,
-          `成交量 ${fmtVolume(k.volume)}　成交额 ${fmtAmount(k.amount)}`
+          `<span style="color:${changeColor}">涨跌幅 ${change}%</span>`,
+          `成交量 ${fmtVolume(k.volume)}　成交额 ${fmtAmount(k.amount)}`,
+          breadthLine
         ].join('<br/>')
       }
     },
@@ -273,6 +295,17 @@ function fmtAmount(v) {
   return n >= 100000000 ? (n / 100000000).toFixed(2) + '亿' : (n / 10000).toFixed(1) + '万'
 }
 
+/** 当天的市场涨跌家数与比值 */
+function formatBreadth(b) {
+  if (!b || b.upCount == null || b.downCount == null) {
+    return '市场 涨跌数据暂无'
+  }
+  const ratio = b.upDownRatio != null ? Number(b.upDownRatio).toFixed(2) : '-'
+  const upRatio = b.upRatio != null ? (Number(b.upRatio) * 100).toFixed(1) + '%' : '-'
+  const color = b.upCount >= b.downCount ? '#e4393c' : '#1ca01c'
+  return `<span style="color:${color}">市场 涨 ${b.upCount} / 跌 ${b.downCount}，涨跌比 ${ratio}（上涨占比 ${upRatio}）</span>`
+}
+
 function fmt(d) {
   const m = String(d.getMonth() + 1).padStart(2, '0')
   const day = String(d.getDate()).padStart(2, '0')
@@ -311,6 +344,7 @@ function handleOpened() {
 function handleClosed() {
   disposeChart()
   bars.value = []
+  breadthMap.value = {}
 }
 
 onBeforeUnmount(() => {

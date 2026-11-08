@@ -66,14 +66,6 @@
       <el-table-column label="股票代码" align="center" prop="stockCode" width="90" />
       <el-table-column label="股票名称" align="center" prop="stockName" width="100" />
       <el-table-column label="市场" align="center" prop="market" width="60" />
-      <el-table-column label="来源" align="center" prop="recommendSource" width="100">
-        <template #default="scope">
-          <el-tag v-if="scope.row.recommendSource" size="small" :type="sourceTagType(scope.row.recommendSource)">
-            {{ scope.row.recommendSource }}
-          </el-tag>
-          <span v-else>-</span>
-        </template>
-      </el-table-column>
       <el-table-column label="所属分组" align="center" :show-overflow-tooltip="true" min-width="140">
         <template #default="scope">
           <span v-if="scope.row.groupNames && scope.row.groupNames.length">{{ scope.row.groupNames.join('、') }}</span>
@@ -338,14 +330,6 @@ function handleExportTxt() {
 
 function openKline(row) {
   klineDialogRef.value.open(row)
-}
-
-function sourceTagType(source) {
-  if (!source) return 'info'
-  const primary = source.split('/')[0]
-  if (primary === '量价') return 'primary'
-  if (primary === '连涨') return 'success'
-  return 'info'
 }
 
 function rateColor(rate) {

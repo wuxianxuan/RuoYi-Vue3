@@ -1,26 +1,5 @@
 <template>
   <div class="app-container">
-    <!-- 排雷复盘：只有出现新增/解除/近失时才显示，平时不打扰 -->
-    <el-alert
-      v-if="review && (review.newRisks.length || review.cleared.length || review.nearMiss.length)"
-      class="risk-review-bar"
-      :type="reviewAlertType"
-      :closable="false"
-      show-icon
-    >
-      <template #title>
-        <span v-if="review.firstRun" class="risk-review-text">
-          首次检查 {{ review.checkDate }}：当前 A <b>{{ review.countA }}</b> 只 / B <b>{{ review.countB }}</b> 只
-        </span>
-        <span v-else class="risk-review-text">
-          排雷复盘 {{ review.checkDate }}：新增 <b>{{ review.newRisks.length }}</b> 只 ·
-          解除 {{ review.cleared.length }} 只 ·
-          近失 {{ review.nearMiss.length }} 条
-        </span>
-        <el-button link type="primary" @click="reviewOpen = true">查看</el-button>
-      </template>
-    </el-alert>
-
     <el-form :model="queryParams" ref="queryRef" :inline="true" v-show="showSearch" label-width="68px">
       <el-form-item label="分组名称" prop="groupName">
         <el-input v-model="queryParams.groupName" placeholder="请输入分组名称" clearable @keyup.enter="handleQuery"/>
@@ -141,33 +120,10 @@
             <span>{{ parseTime(scope.row.groupCreateTime, '{y}-{m}-{d}') || '-' }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="来源" align="center" prop="recommendSource" width="100">
-          <template #default="scope">
-            <el-tag v-if="scope.row.recommendSource" size="small" :type="sourceTagType(scope.row.recommendSource)">
-              {{ scope.row.recommendSource }}
-            </el-tag>
-            <span v-else>-</span>
-          </template>
-        </el-table-column>
         <el-table-column label="现价" align="center" prop="currentPrice" width="90" />
         <el-table-column label="涨跌幅" align="center" prop="changeRate" width="90">
           <template #default="scope">
             <span :style="{ color: rateColor(scope.row.changeRate) }">{{ rateText(scope.row.changeRate) }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="排雷" align="center" width="96">
-          <template #default="scope">
-            <el-tag
-              v-if="riskOf(scope.row.stockCode)"
-              size="small"
-              :type="riskTagType(riskOf(scope.row.stockCode))"
-              :effect="riskOf(scope.row.stockCode).riskLevel === 'N' ? 'plain' : 'dark'"
-              style="cursor: pointer"
-              @click="openRisk(scope.row)"
-            >
-              {{ riskLabel(riskOf(scope.row.stockCode)) }}
-            </el-tag>
-            <span v-else>-</span>
           </template>
         </el-table-column>
         <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="160">
@@ -197,74 +153,12 @@
       </template>
     </el-dialog>
 
-    <!-- 排雷明细弹窗 -->
-    <el-dialog v-model="riskOpen" :title="(riskRow.stockName || '') + ' 排雷明细'" width="760px" append-to-body>
-      <el-alert
-        :title="'结论：' + (riskRow.action || '-')"
-        :type="riskRow.riskLevel === 'A' ? 'error' : (riskRow.riskLevel === 'B' ? 'warning' : 'success')"
-        :closable="false"
-        show-icon
-      >
-        <template #default>{{ riskRow.summary }}</template>
-      </el-alert>
-      <el-table :data="riskRows" size="small" border style="margin-top: 12px">
-        <el-table-column label="检查项" prop="checkLabel" width="120" />
-        <el-table-column label="级别" align="center" width="80">
-          <template #default="scope">
-            <el-tag size="small" :type="hitTagType(scope.row.level)">{{ scope.row.level }}</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="日期" prop="date" width="110" align="center" />
-        <el-table-column label="说明" prop="text" />
-        <el-table-column label="公告" width="70" align="center">
-          <template #default="scope">
-            <el-link v-if="scope.row.url" :href="scope.row.url" target="_blank" type="primary">原文</el-link>
-            <span v-else>-</span>
-          </template>
-        </el-table-column>
-      </el-table>
-      <p class="risk-tip">「无」只代表公开数据里没扫到，不等于没有雷；重大事项以公告原文为准。</p>
-    </el-dialog>
-
-    <!-- 排雷复盘弹窗 -->
-    <el-dialog v-model="reviewOpen" title="排雷复盘" width="860px" append-to-body>
-      <el-divider content-position="left">本周新增风险（{{ review?.newRisks?.length || 0 }}）</el-divider>
-      <el-table :data="review?.newRisks || []" size="small" border>
-        <el-table-column label="代码" prop="code" width="100" />
-        <el-table-column label="名称" prop="name" width="120" />
-        <el-table-column label="级别" prop="level" width="70" align="center" />
-        <el-table-column label="动作" prop="action" width="100" align="center" />
-        <el-table-column label="原因" prop="summary" :show-overflow-tooltip="true" />
-      </el-table>
-
-      <el-divider content-position="left">已解除（{{ review?.cleared?.length || 0 }}）</el-divider>
-      <el-table :data="review?.cleared || []" size="small" border>
-        <el-table-column label="代码" prop="code" width="100" />
-        <el-table-column label="名称" prop="name" width="120" />
-        <el-table-column label="原级别" prop="level" width="70" align="center" />
-        <el-table-column label="原动作" prop="action" width="100" align="center" />
-        <el-table-column label="原因" prop="summary" :show-overflow-tooltip="true" />
-      </el-table>
-
-      <el-divider content-position="left">近失：命中强词但没算雷（{{ review?.nearMiss?.length || 0 }}）</el-divider>
-      <el-table :data="review?.nearMiss || []" size="small" border max-height="240">
-        <el-table-column label="代码" prop="code" width="100" />
-        <el-table-column label="名称" prop="name" width="120" />
-        <el-table-column label="日期" prop="date" width="110" align="center" />
-        <el-table-column label="内容" prop="text" :show-overflow-tooltip="true" />
-      </el-table>
-      <p class="risk-tip">
-        近失名单是复核用的：出现「立案、终止、预亏」这类词但最终没算雷，可能是旧闻，也可能是规则漏了。
-      </p>
-    </el-dialog>
-
     <StockKlineDialog ref="klineDialogRef" />
   </div>
 </template>
 
 <script setup name="StockGroup">
 import { listGroup, getGroup, delGroup, addGroup, updateGroup, getGroupStocks, addGroupStocks, delGroupStocks, listExcludeStocks, importGroupStocks } from "@/api/stock/group"
-import { getLatestRisk, getRiskReview } from "@/api/stock/risk"
 import { MARKET_OPTIONS } from "@/utils/stock/constants"
 import StockKlineDialog from "@/components/StockKlineDialog/index.vue"
 
@@ -309,34 +203,6 @@ const detailStockLoading = ref(false)
 const detailStockTotal = ref(0)
 const detailStockList = ref([])
 const detailSelectedCodes = ref([])
-
-// 排雷
-const riskMap = ref({})
-const riskOpen = ref(false)
-const riskRow = ref({})
-const review = ref(null)
-const reviewOpen = ref(false)
-const reviewAlertType = computed(() => {
-  const r = review.value
-  if (!r) return 'info'
-  if (r.countA > 0) return 'error'
-  if (r.countB > 0) return 'warning'
-  return 'info'
-})
-const CHECK_LABELS = { 1: '①财报/预告', 2: '②并购重组', 3: '③解禁/减持', 4: '④监管/诉讼', 5: '⑤其他利空' }
-const riskRows = computed(() => {
-  const hits = riskRow.value.hits || []
-  return [1, 2, 3, 4, 5].map(k => {
-    const hit = hits.find(h => String(h.check) === String(k))
-    return {
-      checkLabel: CHECK_LABELS[k],
-      level: hit ? hit.level : '无',
-      date: hit ? hit.date : '',
-      text: hit ? hit.text : '无',
-      url: hit ? hit.url : ''
-    }
-  })
-})
 
 const detailStockQuery = reactive({
   pageNum: 1,
@@ -635,7 +501,6 @@ function isPlausibleStockCode(code) {
 function loadDetailStocks() {
   detailStockLoading.value = true
   const reqId = ++detailStockRequestId.value
-  loadRisk()
   getGroupStocks(detailStockQuery).then(response => {
     if (reqId !== detailStockRequestId.value) return
     detailStockList.value = response.rows || []
@@ -653,14 +518,6 @@ function openKline(row) {
 }
 
 /** 涨跌幅颜色：红涨绿跌 */
-function sourceTagType(source) {
-  if (!source) return 'info'
-  const primary = source.split('/')[0]
-  if (primary === '量价') return 'primary'
-  if (primary === '连涨') return 'success'
-  return 'info'
-}
-
 function rateColor(rate) {
   const v = Number(rate)
   if (rate === null || rate === undefined || isNaN(v) || v === 0) return ''
@@ -677,65 +534,6 @@ function rateText(rate) {
 /** 详情列表勾选 */
 function handleDetailStockSelect(selection) {
   detailSelectedCodes.value = selection.map(item => item.stockCode)
-}
-
-// ==================== 排雷 ====================
-
-/** 加载最近一次排雷结果，按代码建索引 */
-function loadRisk() {
-  riskMap.value = {}
-  getLatestRisk(currentGroupName.value).then(res => {
-    const map = {}
-    ;(res.data || []).forEach(r => { map[r.stockCode] = r })
-    riskMap.value = map
-  }).catch(() => {
-    riskMap.value = {}
-  })
-}
-
-/** 加载周度复盘（顶部提示条） */
-function loadReview() {
-  getRiskReview('连续上涨观察池').then(res => {
-    const d = res.data || null
-    review.value = d && !d.empty ? d : null
-  }).catch(() => {
-    review.value = null
-  })
-}
-
-function riskOf(code) {
-  return riskMap.value[code]
-}
-
-/** 列内标签文案 */
-function riskLabel(row) {
-  if (!row) return '-'
-  if (row.riskLevel === 'A') return 'A ' + (row.action === '放弃/清仓' ? '清仓' : row.action)
-  if (row.riskLevel === 'B') return 'B ' + (row.action === '放弃' ? '放弃' : '减半')
-  if (row.action === '待确认') return '待确认'
-  return '通过'
-}
-
-function riskTagType(row) {
-  if (!row) return 'info'
-  if (row.riskLevel === 'A') return 'danger'
-  if (row.riskLevel === 'B') return 'warning'
-  if (row.action === '待确认') return 'info'
-  return 'success'
-}
-
-function hitTagType(level) {
-  if (level === 'A') return 'danger'
-  if (level === 'B') return 'warning'
-  if (level === '待确认') return 'info'
-  return 'info'
-}
-
-function openRisk(row) {
-  const risk = riskOf(row.stockCode)
-  if (!risk) return
-  riskRow.value = risk
-  riskOpen.value = true
 }
 
 /** 批量移除股票 */
@@ -764,20 +562,8 @@ function handleRemoveStock(row) {
 }
 
 getList()
-loadReview()
 </script>
 
 <style scoped>
-.risk-tip {
-  margin: 10px 0 0;
-  color: #909399;
-  font-size: 12px;
-}
-.risk-review-bar {
-  margin-bottom: 10px;
-}
-.risk-review-text {
-  margin-right: 6px;
-}
 </style>
 

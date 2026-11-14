@@ -17,6 +17,9 @@
           <el-option v-for="g in groupOptions" :key="g.id" :label="g.groupName" :value="g.id" />
         </el-select>
       </el-form-item>
+      <el-form-item label="板块" prop="remark">
+        <el-input v-model="queryParams.remark" placeholder="如：机器人概念" clearable style="width: 160px" @keyup.enter="handleQuery" />
+      </el-form-item>
       <el-form-item label="现价">
         <el-input-number v-model="queryParams.minCurrentPrice" :controls="false" placeholder="最低" style="width: 90px" />
         <span style="margin: 0 4px">~</span>
@@ -71,6 +74,9 @@
           <span v-if="scope.row.groupNames && scope.row.groupNames.length">{{ scope.row.groupNames.join('、') }}</span>
           <span v-else>-</span>
         </template>
+      </el-table-column>
+      <el-table-column label="板块" align="center" prop="remark" min-width="120" :show-overflow-tooltip="true">
+        <template #default="scope">{{ scope.row.remark || '-' }}</template>
       </el-table-column>
       <el-table-column label="现价" align="center" prop="currentPrice" width="80">
         <template #default="scope">{{ fmtPrice(scope.row.currentPrice) }}</template>
@@ -206,6 +212,7 @@ const data = reactive({
     stockName: undefined,
     market: undefined,
     groupIds: [],
+    remark: undefined,
     minCurrentPrice: undefined,
     maxCurrentPrice: undefined,
     minChangeRate: undefined,

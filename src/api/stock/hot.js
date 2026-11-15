@@ -17,3 +17,12 @@ export function listHotPlates(query) {
     params: query
   })
 }
+
+// 板块热度甘特图：近 N 天每日涨停家数
+export function getHotCalendar(query) {
+  return request({
+    url: '/stock/hot/calendar',
+    method: 'get',
+    params: query
+  })
+}

@@ -7,13 +7,44 @@
         <span class="lg"><i class="dot gray"></i>已结束</span>
       </div>
       <div class="gantt-meta">
-        <span v-if="refDate" class="ref">参照日 {{ refDate }}</span>
-        <span class="hint">当日涨停 ≥ 2 家记为“热”；鼠标在图内滚动可上下翻看</span>
+        <span class="ref-label">参照日</span>
+        <el-date-picker
+          v-model="refDatePick"
+          type="date"
+          value-format="YYYY-MM-DD"
+          :clearable="false"
+          size="small"
+          placeholder="选择日期"
+          style="width: 140px"
+          @change="load"
+        />
+        <span v-if="refDate && refDate !== refDatePick" class="ref">数据截至 {{ refDate }}</span>
+        <span class="hint">当日涨停 ≥ 2 家记为“热”；点板块名看涨停个股，点「生成」按参照日最近6天趋势建分组</span>
       </div>
     </div>
 
     <div v-loading="loading" class="gantt-body">
-      <div ref="chartRef" class="gantt-chart" :style="{ height: chartHeight + 'px' }"></div>
+      <div class="gantt-layout">
+        <div ref="chartRef" class="gantt-chart" :style="{ height: chartHeight + 'px' }"></div>
+        <div class="plate-overlay">
+          <div
+            v-for="r in buttonRows"
+            :key="r.name"
+            class="plate-row"
+            :style="{ top: (r.top - 14) + 'px' }"
+          >
+            <span class="plate-name" :title="r.name + '（' + r.total + ' 次涨停）'" @click="emit('select-plate', r.name)">{{ r.name }}</span>
+            <el-button
+              size="small"
+              type="primary"
+              plain
+              :loading="creating === r.name"
+              title="生成板块分组"
+              @click="handleCreateGroup(r.name)"
+            >生成</el-button>
+          </div>
+        </div>
+      </div>
       <el-empty
         v-if="!loading && !hasData"
         class="gantt-empty"
@@ -26,11 +57,11 @@
 
 <script setup>
 import * as echarts from 'echarts'
-import { getHotCalendar } from '@/api/stock/hot'
+import { getHotCalendar, createPlateGroup } from '@/api/stock/hot'
+import { ElMessage } from 'element-plus'
 
-const props = defineProps({
-  days: { type: Number, default: 30 }
-})
+const emit = defineEmits(['select-plate'])
+const DAYS = 30
 
 const MIN_HOT = 2
 const COLOR = { hot: '#f56c6c', recent: '#f0a020', ended: '#c8c9cc' }
@@ -40,12 +71,25 @@ const hasData = ref(false)
 const chartRef = ref(null)
 const chartHeight = ref(420)
 const refDate = ref('')
+// 板块列表（甘特图下方用于「生成分组」按钮）
+const plateList = ref([])
+const creating = ref('')
+// 覆盖在甘特图左侧的板块按钮行（按 convertToPixel 定位）
+const buttonRows = ref([])
+// 参照日（前端可选的日期，默认今天；后端按 [endDate-(days-1), endDate] 取窗口）
+const refDatePick = ref(todayStr())
 let chart = null
 let resizeObserver = null
 let resizeHandler = null
 
 function fmtDate(v) {
   return String(v).substring(0, 10)
+}
+
+function todayStr() {
+  const d = new Date()
+  const p = n => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
 }
 
 /** 把「板块-日-家数」聚合成甘特数据 */
@@ -92,6 +136,9 @@ function buildOption(rows) {
   })
 
   plates.sort((a, b) => b.last - a.last || b.total - a.total)
+
+  // 供下方「生成分组」按钮使用
+  plateList.value = plates.map(p => ({ name: p.name, total: p.total }))
 
   // 参照日 = 有数据的最近一天
   const refIdx = dates.length - 1
@@ -164,7 +211,7 @@ function buildOption(rows) {
         return `<b>${names[yi]}</b><br/>${range}<br/>连续 ${e - s + 1} 个交易日有板块效应<br/>单日最高 ${maxCnt} 家涨停<br/>状态：${state}`
       }
     },
-    grid: { left: 140, right: 30, top: 74, bottom: 18 },
+    grid: { left: 196, right: 30, top: 74, bottom: 18 },
     xAxis: {
       type: 'category',
       position: 'top',
@@ -178,12 +225,8 @@ function buildOption(rows) {
       type: 'category',
       data: names,
       inverse: true,
-      axisLabel: {
-        fontSize: 12,
-        color: '#303133',
-        width: 118,
-        overflow: 'truncate'
-      },
+      triggerEvent: true,
+      axisLabel: { show: false },
       axisTick: { show: false },
       axisLine: { show: false },
       splitArea: {
@@ -231,34 +274,61 @@ function buildOption(rows) {
   }
 }
 
+/** 根据图表的 y 轴像素位置，重排左侧板块按钮行 */
+function layoutButtons() {
+  if (!chart) {
+    buttonRows.value = []
+    return
+  }
+  const rows = []
+  for (const p of plateList.value) {
+    const y = chart.convertToPixel({ yAxisIndex: 0 }, p.name)
+    if (y == null || y < 40 || y > chartHeight.value - 4) continue
+    rows.push({ name: p.name, total: p.total, top: y })
+  }
+  buttonRows.value = rows
+}
+
 function render(option) {
   if (!chartRef.value || !option) return
   if (!chart) {
     chart = echarts.init(chartRef.value)
-    resizeHandler = () => chart && chart.resize()
+    chart.on('click', params => {
+      if (params.componentType === 'yAxis' && params.value) {
+        emit('select-plate', params.value)
+      }
+    })
+    chart.on('dataZoom', () => layoutButtons())
+    resizeHandler = () => { chart && chart.resize(); layoutButtons() }
     window.addEventListener('resize', resizeHandler)
     if (typeof ResizeObserver !== 'undefined') {
-      resizeObserver = new ResizeObserver(() => chart && chart.resize())
+      resizeObserver = new ResizeObserver(() => { chart && chart.resize(); layoutButtons() })
       resizeObserver.observe(chartRef.value)
     }
   }
   chart.resize()
   chart.setOption(option, true)
+  nextTick(() => layoutButtons())
 }
 
 async function load() {
   loading.value = true
   try {
-    const res = await getHotCalendar({ days: props.days, limit: 40 })
+    const res = await getHotCalendar({ days: DAYS, limit: 40, endDate: refDatePick.value })
     const rows = res.data || []
-    hasData.value = rows.length > 0
     if (!rows.length) {
+      hasData.value = false
+      refDate.value = ''
       if (chart) chart.clear()
       return
     }
     const option = buildOption(rows)
     loading.value = false
     await nextTick()
+    if (!option) {
+      if (chart) chart.clear()
+      return
+    }
     render(option)
   } catch (e) {
     hasData.value = false
@@ -268,7 +338,21 @@ async function load() {
   }
 }
 
-watch(() => props.days, () => load())
+async function handleCreateGroup(name) {
+  if (!refDate.value) {
+    ElMessage.warning('暂无参照日')
+    return
+  }
+  creating.value = name
+  try {
+    const res = await createPlateGroup({ plateName: name, refDate: refDate.value })
+    ElMessage.success(`已生成分组「${name}」，纳入 ${res.data} 只趋势上涨个股`)
+  } catch (e) {
+    ElMessage.error('生成失败：' + (e?.msg || e?.message || '未知错误'))
+  } finally {
+    creating.value = ''
+  }
+}
 
 onMounted(() => load())
 
@@ -324,11 +408,19 @@ onBeforeUnmount(() => {
 .gantt-meta {
   font-size: 12px;
   color: #909399;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.gantt-meta .ref-label {
+  color: #606266;
+  margin-right: 2px;
 }
 .gantt-meta .ref {
   color: #303133;
   font-weight: 600;
-  margin-right: 14px;
+  margin-right: 6px;
 }
 .gantt-body {
   position: relative;
@@ -340,5 +432,41 @@ onBeforeUnmount(() => {
   position: absolute;
   inset: 0;
   background: #fff;
+}
+.gantt-layout {
+  position: relative;
+}
+.plate-overlay {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 190px;
+  pointer-events: none;
+  z-index: 2;
+}
+.plate-row {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 4px;
+  pointer-events: auto;
+}
+.plate-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  color: #303133;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+}
+.plate-name:hover {
+  color: #409eff;
 }
 </style>

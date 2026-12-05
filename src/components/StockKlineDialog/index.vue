@@ -19,7 +19,7 @@
       >
         {{ stock.changeRate > 0 ? '+' : '' }}{{ stock.changeRate }}%
       </span>
-      <span class="hint">近 3 个月日K</span>
+      <span class="hint">{{ signalDate ? '信号日前30天 ~ 后60天' : '近 3 个月日K' }}</span>
     </div>
 
     <div v-loading="loading" class="kline-body">
@@ -47,6 +47,7 @@ const stock = ref(null)
 const bars = ref([])
 const breadthMap = ref({})
 const emptyText = ref('暂无K线数据')
+const signalDate = ref('')
 const chartRef = ref(null)
 let chart = null
 let resizeObserver = null
@@ -57,8 +58,9 @@ const title = computed(() => {
   return `${stock.value.stockCode} ${stock.value.stockName} · 日K走势`
 })
 
-function open(row) {
+function open(row, sigDate) {
   stock.value = { ...row }
+  signalDate.value = sigDate || ''
   visible.value = true
   bars.value = []
   breadthMap.value = {}
@@ -68,9 +70,18 @@ function open(row) {
 
 function load() {
   if (!stock.value) return
-  const end = new Date()
-  const start = new Date()
-  start.setMonth(start.getMonth() - 3)
+  let start, end
+  if (signalDate.value) {
+    const d = new Date(signalDate.value + 'T00:00:00')
+    end = new Date(d.getTime())
+    end.setDate(end.getDate() + 60)
+    start = new Date(d.getTime())
+    start.setDate(start.getDate() - 30)
+  } else {
+    end = new Date()
+    start = new Date()
+    start.setMonth(start.getMonth() - 3)
+  }
   const reqId = ++requestId
   const params = {
     stockCode: stock.value.stockCode,
@@ -218,6 +229,13 @@ function renderChart() {
         type: 'candlestick',
         data: values,
         barMaxWidth: 18,
+        markLine: signalDate.value ? {
+          symbol: 'none',
+          silent: true,
+          label: { show: true, formatter: '信号日', position: 'insideEndTop', fontSize: 10, color: '#f0a020' },
+          lineStyle: { color: '#f0a020', type: 'dashed', width: 1 },
+          data: [{ xAxis: signalDate.value }]
+        } : undefined,
         itemStyle: {
           color: '#ef232a',
           color0: '#14b143',

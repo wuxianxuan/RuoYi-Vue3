@@ -2,17 +2,7 @@
   <div class="app-container">
     <el-tabs v-model="activeTab">
       <el-tab-pane label="板块热度" name="gantt">
-        <el-form :inline="true" class="hot-filter">
-          <el-form-item label="时间范围">
-            <el-select v-model="ganttDays" style="width: 140px">
-              <el-option label="最近 20 天" :value="20" />
-              <el-option label="最近 30 天" :value="30" />
-              <el-option label="最近 60 天" :value="60" />
-              <el-option label="最近 90 天" :value="90" />
-            </el-select>
-          </el-form-item>
-        </el-form>
-        <StockPlateGantt :days="ganttDays" />
+        <StockPlateGantt @select-plate="handleSelectPlate" />
       </el-tab-pane>
 
       <el-tab-pane label="涨停个股" name="stocks">
@@ -101,7 +91,6 @@ import StockPlateGantt from '@/components/StockPlateGantt/index.vue'
 
 const { proxy } = getCurrentInstance()
 const activeTab = ref('gantt')
-const ganttDays = ref(30)
 const trendRef = ref(null)
 const loading = ref(false)
 const rows = ref([])
@@ -144,6 +133,13 @@ function fetchPlates(keyword, cb) {
     }))
     cb(list)
   }).catch(() => cb([]))
+}
+
+/** 点击甘特图的板块名：切到「涨停个股」并按该板块查询 */
+function handleSelectPlate(name) {
+  queryParams.plateName = name
+  activeTab.value = 'stocks'
+  handleQuery()
 }
 
 function openTrend(row) {

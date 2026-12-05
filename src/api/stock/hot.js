@@ -26,3 +26,12 @@ export function getHotCalendar(query) {
     params: query
   })
 }
+
+// 生成板块分组：取该板块股票，筛选参照日最近6个交易日趋势上涨的，写入同名分组
+export function createPlateGroup(data) {
+  return request({
+    url: '/stock/hot/createPlateGroup',
+    method: 'post',
+    params: data
+  })
+}

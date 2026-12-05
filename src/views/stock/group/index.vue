@@ -109,13 +109,13 @@
     </el-dialog>
 
     <!-- 股票列表弹窗 -->
-    <el-dialog :title="currentGroupName + ' - 股票列表' + ((currentGroupName === '观察池' || currentGroupName === '连续上涨观察池') ? '（按入池时间倒序）' : '')" v-model="detailStockOpen" width="1200px" top="6vh" append-to-body @opened="loadDetailStocks">
+    <el-dialog :title="currentGroupName + ' - 股票列表（按入池时间倒序）'" v-model="detailStockOpen" width="1200px" top="6vh" append-to-body @opened="loadDetailStocks">
       <el-table ref="detailStockTableRef" v-loading="detailStockLoading" :data="detailStockList" max-height="460" @selection-change="handleDetailStockSelect">
         <el-table-column type="selection" width="55" align="center" />
         <el-table-column label="股票代码" align="center" prop="stockCode" width="110" />
         <el-table-column label="股票名称" align="center" prop="stockName" min-width="150" :show-overflow-tooltip="true" />
         <el-table-column label="市场" align="center" prop="market" width="80" />
-        <el-table-column v-if="currentGroupName === '观察池' || currentGroupName === '连续上涨观察池'" label="入池时间" align="center" prop="groupCreateTime" width="120">
+        <el-table-column label="入池时间" align="center" prop="groupCreateTime" width="120">
           <template #default="scope">
             <span>{{ parseTime(scope.row.groupCreateTime, '{y}-{m}-{d}') || '-' }}</span>
           </template>
@@ -126,7 +126,7 @@
             <span :style="{ color: rateColor(scope.row.changeRate) }">{{ rateText(scope.row.changeRate) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="160">
+        <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="230">
           <template #default="scope">
             <el-button link type="primary" icon="TrendCharts" @click="openKline(scope.row)">走势</el-button>
             <el-button link type="danger" icon="Delete" @click="handleRemoveStock(scope.row)">删除</el-button>
@@ -514,7 +514,8 @@ function loadDetailStocks() {
 
 /** 在新标签页打开K线查询 */
 function openKline(row) {
-  klineDialogRef.value.open(row)
+  const sigDate = row.groupCreateTime ? proxy.parseTime(row.groupCreateTime, '{y}-{m}-{d}') : ''
+  klineDialogRef.value.open(row, sigDate)
 }
 
 /** 涨跌幅颜色：红涨绿跌 */

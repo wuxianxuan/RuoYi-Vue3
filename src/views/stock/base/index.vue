@@ -78,6 +78,9 @@
       <el-table-column label="板块" align="center" prop="remark" min-width="120" :show-overflow-tooltip="true">
         <template #default="scope">{{ scope.row.remark || '-' }}</template>
       </el-table-column>
+      <el-table-column label="历史板块" align="center" prop="historyPlates" min-width="220" :show-overflow-tooltip="true">
+        <template #default="scope">{{ scope.row.historyPlates || '-' }}</template>
+      </el-table-column>
       <el-table-column label="现价" align="center" prop="currentPrice" width="80">
         <template #default="scope">{{ fmtPrice(scope.row.currentPrice) }}</template>
       </el-table-column>

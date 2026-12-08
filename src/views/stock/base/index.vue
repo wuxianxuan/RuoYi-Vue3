@@ -20,6 +20,9 @@
       <el-form-item label="板块" prop="remark">
         <el-input v-model="queryParams.remark" placeholder="如：机器人概念" clearable style="width: 160px" @keyup.enter="handleQuery" />
       </el-form-item>
+      <el-form-item label="历史板块" prop="historyPlates">
+        <el-input v-model="queryParams.historyPlates" placeholder="如：光通信" clearable style="width: 160px" @keyup.enter="handleQuery" />
+      </el-form-item>
       <el-form-item label="现价">
         <el-input-number v-model="queryParams.minCurrentPrice" :controls="false" placeholder="最低" style="width: 90px" />
         <span style="margin: 0 4px">~</span>
@@ -216,6 +219,7 @@ const data = reactive({
     market: undefined,
     groupIds: [],
     remark: undefined,
+    historyPlates: undefined,
     minCurrentPrice: undefined,
     maxCurrentPrice: undefined,
     minChangeRate: undefined,

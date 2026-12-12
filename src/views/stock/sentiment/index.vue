@@ -3,13 +3,6 @@
     <!-- 决策建议 -->
     <el-alert :title="decision.text" :type="decision.type" :closable="false" show-icon class="decision-alert" />
 
-    <!-- 参考工具 -->
-    <div style="margin-bottom: 12px; font-size: 13px; color: #606266">
-      <span style="color: #909399">参考：</span>
-      <el-link type="primary" href="https://www.cls.cn/subject" target="_blank" style="margin-right: 16px">财联社·题材挖掘</el-link>
-      <el-link type="primary" href="https://www.cls.cn/calendar" target="_blank">财联社·投资日历</el-link>
-    </div>
-
     <!-- 周期层（风格 + 财报季）+ 环境 + 情绪 -->
     <el-row :gutter="12">
       <el-col :span="6">

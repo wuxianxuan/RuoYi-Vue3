@@ -12,6 +12,9 @@
           <el-option v-for="m in marketOptions" :key="m.value" :label="m.label" :value="m.value" />
         </el-select>
       </el-form-item>
+      <el-form-item label="行业" prop="industry">
+        <el-input v-model="queryParams.industry" placeholder="如：银行" clearable style="width: 130px" @keyup.enter="handleQuery" />
+      </el-form-item>
       <el-form-item label="所属分组" prop="groupIds">
         <el-select v-model="queryParams.groupIds" multiple filterable placeholder="请选择分组" clearable style="width: 200px">
           <el-option v-for="g in groupOptions" :key="g.id" :label="g.groupName" :value="g.id" />
@@ -201,6 +204,7 @@ const data = reactive({
     stockCode: undefined,
     stockName: undefined,
     market: undefined,
+    industry: undefined,
     groupIds: [],
     remark: undefined,
     historyPlates: undefined,
@@ -364,6 +368,9 @@ function fmtAmount(v) {
 }
 
 loadGroups()
+if (proxy.$route.query.industry) {
+  queryParams.value.industry = proxy.$route.query.industry
+}
 getList()
 </script>
 

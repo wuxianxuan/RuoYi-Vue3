@@ -79,13 +79,13 @@
       </template>
       <el-alert
         v-if="industryIncomplete"
-        title="行业数据不完整：请先重跑任务3（股票列表同步）补全行业字段，再重跑任务15"
+        title="行业数据不完整：请先运行每周股票同步流水线补全申万行业，再重跑任务2（盘后分析）"
         type="warning"
         :closable="false"
         show-icon
         style="margin-bottom: 8px"
       />
-      <el-table v-loading="loading" :data="industries" border size="small" max-height="360">
+      <el-table v-loading="loading" :data="industries" border size="small" max-height="360" @row-click="goIndustry" style="cursor: pointer">
         <el-table-column label="排名" width="60" align="center">
           <template #default="s">
             <el-tag v-if="s.row.rankNo <= 3" size="small" type="danger" effect="plain">{{ s.row.rankNo }}</el-tag>
@@ -239,7 +239,7 @@ const regimeLabel = computed(() => (regime.value && REGIME_MAP[regime.value.regi
 const stageLabel = computed(() => (sentiment.value && STAGE_MAP[sentiment.value.stage]) || '')
 
 const sizeGuide = computed(() => {
-  if (!style.value || !style.value.sizeStyle) return '任务1 未跑出风格'
+  if (!style.value || !style.value.sizeStyle) return '任务2 未跑出风格（盘后分析）'
   return style.value.sizeStyle === '小盘' ? '选股偏向小盘（市值<50亿）' : '选股偏向大盘蓝筹（市值≥200亿）'
 })
 const valueGuide = computed(() => {
@@ -318,7 +318,7 @@ const decision = computed(() => {
   const r = regime.value && regime.value.regime
   const s = sentiment.value && sentiment.value.stage
   if (!r || !s) {
-    return { text: '数据不足：先运行任务1（数据）、任务15（分析）、任务14（情绪）', type: 'info' }
+    return { text: '数据不足：先运行任务1（数据同步）、任务2（盘后分析）、任务4（情绪分析）', type: 'info' }
   }
   if (r === 'FREEZE' || s === 'RECEDE') {
     return { text: '空仓/清仓：冰点环境或退潮情绪，不做任何新单，不抄底', type: 'error' }
@@ -359,6 +359,10 @@ function openStocks(row) {
 
 function openTrend(row) {
   trendRef.value.open(row)
+}
+
+function goIndustry(row) {
+  proxy.$router.push({ path: '/stock/base', query: { industry: row.industry } })
 }
 
 function rateColor(rate) {

@@ -142,7 +142,7 @@
 <script setup name="StockRisk">
 import { getLatestRisk, runRiskCheck, getRiskReview, getRiskProgress } from "@/api/stock/risk"
 
-// 与任务6 配置 stock.risk.group 保持一致
+// 与任务7（股票排雷）配置 stock.risk.group 保持一致
 const GROUP_NAME = '预购股'
 
 const { proxy } = getCurrentInstance()

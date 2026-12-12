@@ -216,6 +216,8 @@ import { listHotStocks } from '@/api/stock/hot'
 import { getLatestPick } from '@/api/stock/pick'
 import StockKlineDialog from '@/components/StockKlineDialog/index.vue'
 
+const { proxy } = getCurrentInstance()
+
 const loading = ref(false)
 const regime = ref(null)
 const sentiment = ref(null)

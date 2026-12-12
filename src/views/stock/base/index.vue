@@ -71,7 +71,9 @@
       <el-table-column type="selection" width="55" align="center" />
       <el-table-column label="股票代码" align="center" prop="stockCode" width="90" />
       <el-table-column label="股票名称" align="center" prop="stockName" width="100" />
-      <el-table-column label="市场" align="center" prop="market" width="60" />
+      <el-table-column label="市场" align="center" width="70">
+        <template #default="scope">{{ marketName(scope.row.market) }}</template>
+      </el-table-column>
       <el-table-column label="所属分组" align="center" :show-overflow-tooltip="true" min-width="140">
         <template #default="scope">
           <span v-if="scope.row.groupNames && scope.row.groupNames.length">{{ scope.row.groupNames.join('、') }}</span>
@@ -92,11 +94,6 @@
           <span :style="{ color: rateColor(scope.row.changeRate) }">{{ rateText(scope.row.changeRate) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="年初至今" align="center" prop="ytdChangeRate" width="100">
-        <template #default="scope">
-          <span :style="{ color: rateColor(scope.row.ytdChangeRate) }">{{ rateText(scope.row.ytdChangeRate) }}</span>
-        </template>
-      </el-table-column>
       <el-table-column label="换手" align="center" prop="turnoverRate" width="80">
         <template #default="scope">{{ fmtPercent(scope.row.turnoverRate) }}</template>
       </el-table-column>
@@ -114,19 +111,6 @@
       </el-table-column>
       <el-table-column label="市盈率" align="center" prop="peRatio" width="80">
         <template #default="scope">{{ fmtPrice(scope.row.peRatio) }}</template>
-      </el-table-column>
-      <el-table-column label="涨停" align="center" width="160">
-        <template #default="scope">
-          <el-tooltip v-if="scope.row.lastLimitUpDate || scope.row.maxLimitUpBoard" placement="top">
-            <template #content>
-              最新涨停：{{ fmtDate(scope.row.lastLimitUpDate) }}<br />
-              最高连板：{{ scope.row.maxLimitUpBoard != null ? scope.row.maxLimitUpBoard + ' 板' : '-' }}
-              （{{ fmtDate(scope.row.maxLimitUpBoardDate) }}）
-            </template>
-            <span class="limit-up-text">{{ limitUpText(scope.row) }}</span>
-          </el-tooltip>
-          <span v-else>-</span>
-        </template>
       </el-table-column>
       <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="150">
         <template #default="scope">
@@ -149,7 +133,7 @@
       <el-descriptions :column="2" border size="small" class="stock-summary">
         <el-descriptions-item label="股票代码">{{ form.stockCode || '-' }}</el-descriptions-item>
         <el-descriptions-item label="股票名称">{{ form.stockName || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="市场">{{ form.market || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="市场">{{ marketName(form.market) }}</el-descriptions-item>
         <el-descriptions-item label="现价">{{ fmtPrice(form.currentPrice) }}</el-descriptions-item>
       </el-descriptions>
       <el-form ref="stockRef" :model="form" label-width="90px" style="margin-top: 16px">
@@ -358,6 +342,11 @@ function rateText(rate) {
   return (v > 0 ? '+' : '') + v.toFixed(2) + '%'
 }
 
+function marketName(market) {
+  const m = { SH: '上证', SZ: '深证', BJ: '北证' }
+  return m[market] || market || '-'
+}
+
 function fmtPrice(v) {
   const n = Number(v)
   return v === null || v === undefined || isNaN(n) ? '-' : n.toFixed(2)
@@ -374,27 +363,11 @@ function fmtAmount(v) {
   return n >= 100000000 ? (n / 100000000).toFixed(2) + '亿' : (n / 10000).toFixed(1) + '万'
 }
 
-function fmtDate(v) {
-  if (!v) return '-'
-  return String(v).substring(0, 10)
-}
-
-function limitUpText(row) {
-  const parts = []
-  if (row.lastLimitUpDate) parts.push(fmtDate(row.lastLimitUpDate))
-  if (row.maxLimitUpBoard != null) parts.push(row.maxLimitUpBoard + '板')
-  return parts.join(' · ')
-}
-
 loadGroups()
 getList()
 </script>
 
 <style scoped>
-.limit-up-text {
-  color: #e4393c;
-  cursor: default;
-}
 .stock-summary {
   margin-bottom: 8px;
 }

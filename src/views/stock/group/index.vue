@@ -109,26 +109,13 @@
     </el-dialog>
 
     <!-- 股票列表弹窗 -->
-    <el-dialog :title="currentGroupName + ' - 股票列表（按入池时间倒序）'" v-model="detailStockOpen" width="1200px" top="6vh" append-to-body @opened="loadDetailStocks">
+    <el-dialog :title="currentGroupName + ' - 股票列表'" v-model="detailStockOpen" width="720px" top="6vh" append-to-body @opened="loadDetailStocks">
       <el-table ref="detailStockTableRef" v-loading="detailStockLoading" :data="detailStockList" max-height="460" @selection-change="handleDetailStockSelect">
         <el-table-column type="selection" width="55" align="center" />
-        <el-table-column label="股票代码" align="center" prop="stockCode" width="110" />
-        <el-table-column label="股票名称" align="center" prop="stockName" min-width="150" :show-overflow-tooltip="true" />
-        <el-table-column label="市场" align="center" prop="market" width="80" />
-        <el-table-column label="入池时间" align="center" prop="groupCreateTime" width="120">
+        <el-table-column label="股票代码" align="center" prop="stockCode" width="120" />
+        <el-table-column label="股票名称" align="center" prop="stockName" min-width="160" :show-overflow-tooltip="true" />
+        <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="90">
           <template #default="scope">
-            <span>{{ parseTime(scope.row.groupCreateTime, '{y}-{m}-{d}') || '-' }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="现价" align="center" prop="currentPrice" width="90" />
-        <el-table-column label="涨跌幅" align="center" prop="changeRate" width="90">
-          <template #default="scope">
-            <span :style="{ color: rateColor(scope.row.changeRate) }">{{ rateText(scope.row.changeRate) }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="230">
-          <template #default="scope">
-            <el-button link type="primary" icon="TrendCharts" @click="openKline(scope.row)">走势</el-button>
             <el-button link type="danger" icon="Delete" @click="handleRemoveStock(scope.row)">删除</el-button>
           </template>
         </el-table-column>
@@ -139,6 +126,8 @@
         :total="detailStockTotal"
         v-model:page="detailStockQuery.pageNum"
         v-model:limit="detailStockQuery.pageSize"
+        layout="total, prev, pager, next"
+        :pager-count="5"
         @pagination="loadDetailStocks"
       />
 
@@ -153,18 +142,15 @@
       </template>
     </el-dialog>
 
-    <StockKlineDialog ref="klineDialogRef" />
   </div>
 </template>
 
 <script setup name="StockGroup">
 import { listGroup, getGroup, delGroup, addGroup, updateGroup, getGroupStocks, addGroupStocks, delGroupStocks, listExcludeStocks, importGroupStocks } from "@/api/stock/group"
 import { MARKET_OPTIONS } from "@/utils/stock/constants"
-import StockKlineDialog from "@/components/StockKlineDialog/index.vue"
 
 const { proxy } = getCurrentInstance()
 const marketOptions = MARKET_OPTIONS
-const klineDialogRef = ref(null)
 const importFileRef = ref(null)
 const detailStockTableRef = ref(null)
 
@@ -232,9 +218,22 @@ function getList() {
     if (reqId !== listRequestId.value) return
     groupList.value = response.rows
     total.value = response.total
+    tryOpenPrebuy()
   }).finally(() => {
     if (reqId === listRequestId.value) loading.value = false
   })
+}
+
+/** 从排雷页「调整监控股票」跳转过来时，自动打开预购股的新增股票弹窗 */
+function tryOpenPrebuy() {
+  if (proxy.$route.query.openPrebuy !== '1') return
+  const g = groupList.value.find(x => x.groupName === '预购股')
+  if (g) {
+    handleAddStocks(g)
+  } else {
+    proxy.$modal.msgWarning('未找到「预购股」分组，请先创建')
+  }
+  proxy.$router.replace({ path: '/stock/group' })
 }
 
 /** 取消按钮 */
@@ -510,26 +509,6 @@ function loadDetailStocks() {
   }).finally(() => {
     if (reqId === detailStockRequestId.value) detailStockLoading.value = false
   })
-}
-
-/** 在新标签页打开K线查询 */
-function openKline(row) {
-  const sigDate = row.groupCreateTime ? proxy.parseTime(row.groupCreateTime, '{y}-{m}-{d}') : ''
-  klineDialogRef.value.open(row, sigDate)
-}
-
-/** 涨跌幅颜色：红涨绿跌 */
-function rateColor(rate) {
-  const v = Number(rate)
-  if (rate === null || rate === undefined || isNaN(v) || v === 0) return ''
-  return v > 0 ? '#f56c6c' : '#67c23a'
-}
-
-/** 涨跌幅文本，空值显示 - */
-function rateText(rate) {
-  const v = Number(rate)
-  if (rate === null || rate === undefined || isNaN(v)) return '-'
-  return (v > 0 ? '+' : '') + v.toFixed(2) + '%'
 }
 
 /** 详情列表勾选 */

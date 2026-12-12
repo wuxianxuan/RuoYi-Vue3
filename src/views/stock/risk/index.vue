@@ -1,8 +1,9 @@
 <template>
   <div class="app-container">
-    <el-tabs v-model="activeTab">
-      <el-tab-pane label="排雷结果" name="risk">
-        <el-card shadow="never" class="rk-card">
+    <el-card shadow="never" class="rk-card">
+      <!-- 排雷进度条 -->
+      <el-progress v-if="running" class="rk-progress" :percentage="progressPercent" :stroke-width="16" text-inside :format="progressFormat" />
+
       <!-- 顶部 -->
       <div class="rk-head">
         <div class="rk-meta">
@@ -13,7 +14,7 @@
           <span class="rk-tip">检查分组：{{ GROUP_NAME }}</span>
         </div>
         <div class="rk-btns">
-          <el-button icon="Refresh" @click="loadAll">刷新</el-button>
+          <el-button icon="Setting" @click="goAdjustStocks">调整监控股票</el-button>
           <el-button type="primary" icon="VideoPlay" :loading="running" @click="handleRun">立即重跑</el-button>
         </div>
       </div>
@@ -79,7 +80,7 @@
     <el-dialog v-model="detailOpen" :title="(detailRow.stockName || '') + ' 排雷明细'" width="760px" append-to-body>
       <el-alert
         :title="'结论：' + (detailRow.action || '-')"
-        :type="detailRow.riskLevel === 'A' ? 'error' : (detailRow.riskLevel === 'B' ? 'warning' : 'success')"
+        :type="detailRow.riskLevel === 'A' ? 'error' : detailRow.riskLevel === 'B' ? 'warning' : 'success'"
         :closable="false"
         show-icon
       >
@@ -135,64 +136,17 @@
         近失名单是复核用的：出现「立案、终止、预亏」这类词但最终没算雷，可能是旧闻，也可能是规则漏了。
       </p>
     </el-dialog>
-      </el-tab-pane>
-
-      <el-tab-pane label="预购股" name="prebuy">
-        <el-card shadow="never" class="rk-card">
-          <div class="rk-head">
-            <div class="rk-meta">
-              <span class="rk-tip">预购股分组：持仓排雷从这里取股票（也可在分组管理里往本组加股票）</span>
-            </div>
-            <div class="rk-btns">
-              <el-button icon="Refresh" @click="loadPrebuy">刷新</el-button>
-            </div>
-          </div>
-
-          <el-form class="rk-filter">
-            <el-form-item label="添加股票">
-              <el-input v-model="addCodes" type="textarea" :rows="2" placeholder="支持多只，逗号/空格/换行分隔，如 000001 002351" style="width: 460px" />
-            </el-form-item>
-            <el-form-item>
-              <el-button type="primary" plain icon="Plus" @click="handleAdd">添加</el-button>
-            </el-form-item>
-          </el-form>
-
-          <el-table v-if="prebuyStocks.length" v-loading="prebuyLoading" :data="prebuyStocks" size="small" border>
-            <el-table-column label="代码" prop="stockCode" width="120" />
-            <el-table-column label="名称" prop="stockName" width="160" :show-overflow-tooltip="true" />
-            <el-table-column label="入池时间" prop="groupCreateTime" width="120" align="center">
-              <template #default="s">{{ parseTime(s.row.groupCreateTime, '{y}-{m}-{d}') || '-' }}</template>
-            </el-table-column>
-            <el-table-column label="现价" prop="currentPrice" width="100" align="center">
-              <template #default="s">{{ s.row.currentPrice != null ? Number(s.row.currentPrice).toFixed(2) : '-' }}</template>
-            </el-table-column>
-            <el-table-column label="涨跌幅" prop="changeRate" width="100" align="center">
-              <template #default="s">{{ rateText(s.row.changeRate) }}</template>
-            </el-table-column>
-            <el-table-column label="操作" width="90" align="center" fixed="right">
-              <template #default="s">
-                <el-button link type="danger" @click="handleRemove(s.row)">移除</el-button>
-              </template>
-            </el-table-column>
-          </el-table>
-          <el-empty v-if="!prebuyLoading && prebuyStocks.length === 0" description="预购股为空，用上方输入框添加，或在分组管理里往本组加股票" />
-        </el-card>
-      </el-tab-pane>
-    </el-tabs>
   </div>
 </template>
 
 <script setup name="StockRisk">
-import { getLatestRisk, runRiskCheck, getRiskReview } from "@/api/stock/risk"
-import { listGroupAll, getGroupStocks, addGroupStocks, delGroupStocks, addGroup } from "@/api/stock/group"
+import { getLatestRisk, runRiskCheck, getRiskReview, getRiskProgress } from "@/api/stock/risk"
 
-// 与任务11 配置 stock.risk.group 保持一致
+// 与任务6 配置 stock.risk.group 保持一致
 const GROUP_NAME = '预购股'
-const PREBUY_GROUP = '预购股'
 
 const { proxy } = getCurrentInstance()
 
-const activeTab = ref('risk')
 const loading = ref(false)
 const running = ref(false)
 const rows = ref([])
@@ -201,13 +155,11 @@ const reviewOpen = ref(false)
 const detailOpen = ref(false)
 const detailRow = ref({})
 
-// 预购股 tab
-const prebuyGroupId = ref(null)
-const addCodes = ref('')
-const prebuyStocks = ref([])
-const prebuyLoading = ref(false)
-
 const filter = reactive({ level: undefined, kw: '' })
+
+// 排雷进度（轮询）
+const progress = reactive({ total: 0, checked: 0, current: '' })
+let progressTimer = null
 
 const CHECK_LABELS = { 1: '①财报/预告', 2: '②并购重组', 3: '③解禁/减持', 4: '④监管/诉讼', 5: '⑤其他利空' }
 
@@ -278,68 +230,48 @@ async function loadAll() {
   }
 }
 
-// ===== 预购股 =====
-async function ensurePrebuyGroup() {
-  if (prebuyGroupId.value) return prebuyGroupId.value
-  let res = await listGroupAll()
-  let g = (res.data || []).find(x => x.groupName === PREBUY_GROUP)
-  if (!g) {
-    await addGroup({ groupName: PREBUY_GROUP, remark: '预购股：持仓排雷对象，可手动增删或从其他分组一键入组' })
-    res = await listGroupAll()
-    g = (res.data || []).find(x => x.groupName === PREBUY_GROUP)
-  }
-  prebuyGroupId.value = g ? g.id : null
-  return prebuyGroupId.value
+function goAdjustStocks() {
+  proxy.$router.push({ path: '/stock/group', query: { openPrebuy: '1' } })
 }
 
-async function loadPrebuy() {
-  prebuyLoading.value = true
+const progressPercent = computed(() => {
+  if (!progress.total) return 0
+  return Math.min(100, Math.round(progress.checked * 100 / progress.total))
+})
+
+function progressFormat() {
+  if (!progress.total) return '准备中...'
+  return progress.checked + '/' + progress.total + ' ' + progress.current
+}
+
+async function pollProgress() {
   try {
-    await ensurePrebuyGroup()
-    if (!prebuyGroupId.value) {
-      prebuyStocks.value = []
-      return
-    }
-    const res = await getGroupStocks({ groupId: prebuyGroupId.value, pageNum: 1, pageSize: 9999 })
-    prebuyStocks.value = res.rows || []
-  } finally {
-    prebuyLoading.value = false
+    const res = await getRiskProgress()
+    const d = res.data || {}
+    progress.total = d.total || 0
+    progress.checked = d.checked || 0
+    progress.current = d.currentStock || ''
+  } catch (e) {
+    // 忽略轮询错误
   }
-}
-
-async function handleAdd() {
-  const raw = (addCodes.value || '').trim()
-  if (!raw) return
-  const codes = raw.split(/[\s,，;；]+/).filter(Boolean)
-  if (!codes.length) return
-  if (!prebuyGroupId.value) await ensurePrebuyGroup()
-  await addGroupStocks(prebuyGroupId.value, codes)
-  addCodes.value = ''
-  proxy.$modal.msgSuccess(`已加入 ${codes.length} 只`)
-  loadPrebuy()
-}
-
-async function handleRemove(row) {
-  await delGroupStocks(prebuyGroupId.value, [row.stockCode])
-  proxy.$modal.msgSuccess('已移除')
-  loadPrebuy()
-}
-
-function rateText(rate) {
-  const v = Number(rate)
-  if (rate === null || rate === undefined || !Number.isFinite(v)) return '-'
-  return (v > 0 ? '+' : '') + v.toFixed(2) + '%'
 }
 
 function handleRun() {
   proxy.$modal.confirm(`将对「${GROUP_NAME}」立即执行一次排雷，是否继续？`).then(function() {
     running.value = true
+    progress.total = 0
+    progress.checked = 0
+    progress.current = ''
+    progressTimer = setInterval(pollProgress, 800)
     return runRiskCheck(GROUP_NAME)
   }).then(res => {
     proxy.$modal.msgSuccess((res && res.msg) || '排雷完成')
     loadAll()
   }).catch(() => {}).finally(() => {
     running.value = false
+    clearInterval(progressTimer)
+    progressTimer = null
+    pollProgress()
   })
 }
 
@@ -349,12 +281,14 @@ function openDetail(row) {
 }
 
 loadAll()
-loadPrebuy()
 </script>
 
 <style scoped>
 .rk-card {
   border: none;
+}
+.rk-progress {
+  margin-bottom: 10px;
 }
 .rk-head {
   display: flex;

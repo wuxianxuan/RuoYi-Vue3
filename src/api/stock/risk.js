@@ -9,12 +9,13 @@ export function getLatestRisk(groupName) {
   })
 }
 
-// 立即重跑排雷（不等定时任务）
+// 立即重跑排雷（不等定时任务，同步等待完成，不设超时）
 export function runRiskCheck(groupName) {
   return request({
     url: '/stock/risk/run',
     method: 'post',
-    params: { groupName }
+    params: { groupName },
+    timeout: 0
   })
 }
 
@@ -24,5 +25,13 @@ export function getRiskReview(groupName) {
     url: '/stock/risk/review',
     method: 'get',
     params: { groupName }
+  })
+}
+
+// 排雷进度（轮询展示进度条）
+export function getRiskProgress() {
+  return request({
+    url: '/stock/risk/progress',
+    method: 'get'
   })
 }

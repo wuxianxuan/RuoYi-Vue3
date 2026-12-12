@@ -3,6 +3,11 @@
     <!-- 决策建议 -->
     <el-alert :title="decision.text" :type="decision.type" :closable="false" show-icon class="decision-alert" />
 
+    <!-- 参考工具 -->
+    <div style="margin-bottom: 12px; font-size: 13px; color: #909399">
+      参考：财联社「题材挖掘」「投资日历」（移动端）
+    </div>
+
     <!-- 周期层（风格 + 财报季）+ 环境 + 情绪 -->
     <el-row :gutter="12">
       <el-col :span="6">

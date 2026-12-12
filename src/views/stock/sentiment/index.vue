@@ -143,7 +143,11 @@
             <span v-else>{{ s.row.rankNo }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="题材" prop="plateName" min-width="140" :show-overflow-tooltip="true" />
+        <el-table-column label="题材" min-width="140">
+          <template #default="s">
+            <el-link type="primary" @click="goTheme(s.row)">{{ s.row.plateName }}</el-link>
+          </template>
+        </el-table-column>
         <el-table-column label="持续天数" width="90" align="center" sortable>
           <template #default="s">
             <el-tag v-if="s.row.sustainDays >= 3" size="small" type="danger" effect="plain">{{ s.row.sustainDays }}天</el-tag>
@@ -361,6 +365,10 @@ function openTrend(row) {
 
 function goIndustry(row) {
   proxy.$router.push({ path: '/stock/base', query: { industry: row.industry } })
+}
+
+function goTheme(row) {
+  proxy.$router.push({ path: '/stock/base', query: { historyPlates: row.plateName } })
 }
 
 function openIndustryTrend(row) {

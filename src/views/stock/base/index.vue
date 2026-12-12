@@ -382,6 +382,9 @@ loadGroups()
 if (proxy.$route.query.industry) {
   queryParams.value.industry = proxy.$route.query.industry
 }
+if (proxy.$route.query.historyPlates) {
+  queryParams.value.historyPlates = proxy.$route.query.historyPlates
+}
 getList()
 </script>
 

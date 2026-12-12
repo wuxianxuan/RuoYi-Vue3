@@ -14,14 +14,18 @@
     <el-row :gutter="12">
       <el-col :span="6">
         <el-card shadow="never" class="metric-card">
-          <div class="metric-label">大小盘风格</div>
+          <el-tooltip content="大盘=流通市值≥200亿，小盘<50亿；当天谁的平均涨跌幅高" placement="top">
+            <div class="metric-label" style="cursor: help">大小盘风格</div>
+          </el-tooltip>
           <div class="metric-value" :style="{ color: sizeColor }">{{ sizeStyle || '-' }}</div>
           <div class="metric-sub">{{ sizeGuide }}</div>
         </el-card>
       </el-col>
       <el-col :span="6">
         <el-card shadow="never" class="metric-card">
-          <div class="metric-label">价值成长风格</div>
+          <el-tooltip content="价值=市盈率0~20倍，成长=市盈率>40倍；当天谁的平均涨跌幅高" placement="top">
+            <div class="metric-label" style="cursor: help">价值成长风格</div>
+          </el-tooltip>
           <div class="metric-value" :style="{ color: valueColor }">{{ valueStyle || '-' }}</div>
           <div class="metric-sub">{{ valueGuide }}</div>
         </el-card>

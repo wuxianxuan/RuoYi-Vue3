@@ -242,11 +242,11 @@ const stageLabel = computed(() => (sentiment.value && STAGE_MAP[sentiment.value.
 
 const sizeGuide = computed(() => {
   if (!style.value || !style.value.sizeStyle) return '任务2 未跑出风格（盘后分析）'
-  return style.value.sizeStyle === '小盘' ? '近20日小盘跑赢（背景参考）' : '近20日大盘跑赢（背景参考）'
+  return style.value.sizeStyle === '小盘' ? '当天小盘跑赢' : '当天大盘跑赢'
 })
 const valueGuide = computed(() => {
   if (!style.value || !style.value.valueStyle) return ''
-  return style.value.valueStyle === '成长' ? '近20日成长跑赢（背景参考）' : '近20日价值跑赢（背景参考）'
+  return style.value.valueStyle === '成长' ? '当天成长跑赢' : '当天价值跑赢'
 })
 const stageGuide = computed(() => {
   const m = { ICE: '情绪冰点，空仓等待', REPAIR: '情绪修复，可小仓试错', CLIMAX: '主线主升期，敢做核心', RECEDE: '情绪退潮，空仓不抄底' }

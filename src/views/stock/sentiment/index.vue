@@ -31,6 +31,7 @@
           <div class="metric-label">环境（市场宽度）</div>
           <div class="metric-value" :style="{ color: regimeColor }">{{ regimeLabel || '-' }}</div>
           <div class="metric-sub">{{ positionCap }} · 可开 {{ newOrderLimit }}</div>
+          <div class="metric-sub" style="margin-top: 4px; color: #909399" :title="regime && regime.cycleStage">{{ (regime && regime.cycleStage) || '' }}</div>
         </el-card>
       </el-col>
     </el-row>
@@ -257,7 +258,7 @@ const earnings = computed(() => {
   const m = new Date().getMonth() + 1
   if (m === 1) return { label: '年报预告期', guide: '规避预减/预亏雷' }
   if (m === 2 || m === 3) return { label: '年报披露期', guide: '关注业绩超预期' }
-  if (m === 4) return { label: '一季报+年报期', guide: '业绩验证（四月决断）' }
+  if (m === 4) return { label: '一季报+年报期', guide: '业绩验证' }
   if (m === 7) return { label: '中报预告期', guide: '关注中报预告' }
   if (m === 8) return { label: '中报披露期', guide: '关注业绩，8月雷高发' }
   if (m === 10) return { label: '三季报披露期', guide: '关注三季报业绩' }

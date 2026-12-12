@@ -56,6 +56,9 @@
         <span style="margin: 0 4px">~</span>
         <el-date-picker v-model="queryParams.lastLimitUpEndDate" type="date" value-format="YYYY-MM-DD" placeholder="结束日期" style="width: 135px" />
       </el-form-item>
+      <el-form-item prop="mainBoardOnly">
+        <el-switch v-model="queryParams.mainBoardOnly" active-text="仅沪深主板" inactive-text="全市场" @change="handleQuery" />
+      </el-form-item>
       <el-form-item>
         <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
         <el-button icon="Refresh" @click="resetQuery">重置</el-button>
@@ -224,7 +227,8 @@ const data = reactive({
     minTurnoverAmount: undefined,
     maxTurnoverAmount: undefined,
     lastLimitUpStartDate: undefined,
-    lastLimitUpEndDate: undefined
+    lastLimitUpEndDate: undefined,
+    mainBoardOnly: false
   },
   groupForm: {
     groupId: undefined

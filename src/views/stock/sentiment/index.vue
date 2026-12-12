@@ -102,7 +102,7 @@
         </el-table-column>
         <el-table-column label="行业" min-width="120">
           <template #default="s">
-            <el-link type="primary" @click="openTrend(s.row)">{{ s.row.industry }}</el-link>
+            <el-link type="primary" @click="openIndustryTrend(s.row)">{{ s.row.industry }}</el-link>
           </template>
         </el-table-column>
         <el-table-column label="景气度(%)" width="130" align="center" sortable>
@@ -394,7 +394,7 @@ function goIndustry(row) {
   proxy.$router.push({ path: '/stock/base', query: { industry: row.industry } })
 }
 
-function openTrend(row) {
+function openIndustryTrend(row) {
   trendIndustry.value = row.industry
   trendOpen.value = true
 }

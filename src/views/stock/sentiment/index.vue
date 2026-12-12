@@ -171,36 +171,6 @@
       <el-empty v-if="!loading && themes.length === 0" description="暂无主线榜单，先跑情绪分析任务" />
     </el-card>
 
-    <!-- 选股推荐（预期层） -->
-    <el-card shadow="never" style="margin-top: 12px">
-      <template #header>
-        <div class="card-head">
-          <span>选股推荐（主线内 · 预期层）</span>
-          <span v-if="picks.length" class="date-tag">共 {{ picks.length }} 只</span>
-        </div>
-      </template>
-      <el-table :data="picks" border size="small">
-        <el-table-column label="排名" width="60" align="center">
-          <template #default="s">
-            <el-tag v-if="s.row.rankNo <= 3" size="small" type="danger" effect="plain">{{ s.row.rankNo }}</el-tag>
-            <span v-else>{{ s.row.rankNo }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="代码" prop="stockCode" width="100" align="center" />
-        <el-table-column label="名称" prop="stockName" width="120" :show-overflow-tooltip="true" />
-        <el-table-column label="主线题材" prop="plateName" min-width="120" :show-overflow-tooltip="true" />
-        <el-table-column label="信号" min-width="150">
-          <template #default="s">
-            <el-tag v-for="sig in (s.row.signalType || '').split(',')" :key="sig" size="small" type="warning" effect="plain" style="margin-right: 4px">{{ sig }}</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="综合分" prop="strengthScore" width="90" align="center" sortable />
-        <el-table-column label="证伪价" prop="stopPrice" width="90" align="center" />
-        <el-table-column label="依据" prop="reason" min-width="220" :show-overflow-tooltip="true" />
-      </el-table>
-      <el-empty v-if="picks.length === 0" description="暂无选股推荐，先跑「盘后选股」任务（环境/情绪不满足时会跳过）" />
-    </el-card>
-
     <!-- 涨停个股抽屉 -->
     <el-drawer v-model="stockOpen" :title="(stockPlate || '') + ' 涨停个股'" size="60%" append-to-body>
       <el-table v-loading="stockLoading" :data="stockRows" border size="small">
@@ -238,7 +208,6 @@
 import { getLatestSentiment, getLatestRegime, getLatestStyle, listIndustries, listThemeLines, getIndustryTrend } from '@/api/stock/sentiment'
 import * as echarts from 'echarts'
 import { listHotStocks } from '@/api/stock/hot'
-import { getLatestPick } from '@/api/stock/pick'
 import StockKlineDialog from '@/components/StockKlineDialog/index.vue'
 
 const { proxy } = getCurrentInstance()
@@ -255,7 +224,6 @@ const stockPlate = ref('')
 const stockLoading = ref(false)
 const stockRows = ref([])
 const trendRef = ref(null)
-const picks = ref([])
 const trendOpen = ref(false)
 const trendIndustry = ref('')
 const trendChartRef = ref(null)
@@ -365,13 +333,12 @@ const decision = computed(() => {
 
 function loadAll() {
   loading.value = true
-  Promise.allSettled([getLatestRegime(), getLatestSentiment(), getLatestStyle(), listIndustries(), listThemeLines(), getLatestPick()]).then(([r, s, st, ind, t, p]) => {
+  Promise.allSettled([getLatestRegime(), getLatestSentiment(), getLatestStyle(), listIndustries(), listThemeLines()]).then(([r, s, st, ind, t]) => {
     regime.value = r.status === 'fulfilled' ? (r.value.data || null) : null
     sentiment.value = s.status === 'fulfilled' ? (s.value.data || null) : null
     style.value = st.status === 'fulfilled' ? (st.value.data || null) : null
     industries.value = ind.status === 'fulfilled' ? (ind.value.data || []) : []
     themes.value = t.status === 'fulfilled' ? (t.value.data || []) : []
-    picks.value = p.status === 'fulfilled' ? (p.value.data || []) : []
   }).finally(() => {
     loading.value = false
   })

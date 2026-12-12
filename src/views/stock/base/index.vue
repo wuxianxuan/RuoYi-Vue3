@@ -51,6 +51,11 @@
         <span style="margin: 0 4px">~</span>
         <el-input-number v-model="queryParams.maxTurnoverAmount" :controls="false" placeholder="最高(元)" style="width: 110px" />
       </el-form-item>
+      <el-form-item label="涨停时间">
+        <el-date-picker v-model="queryParams.lastLimitUpStartDate" type="date" value-format="YYYY-MM-DD" placeholder="开始日期" style="width: 135px" />
+        <span style="margin: 0 4px">~</span>
+        <el-date-picker v-model="queryParams.lastLimitUpEndDate" type="date" value-format="YYYY-MM-DD" placeholder="结束日期" style="width: 135px" />
+      </el-form-item>
       <el-form-item>
         <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
         <el-button icon="Refresh" @click="resetQuery">重置</el-button>
@@ -217,7 +222,9 @@ const data = reactive({
     minVolumeRatio: undefined,
     maxVolumeRatio: undefined,
     minTurnoverAmount: undefined,
-    maxTurnoverAmount: undefined
+    maxTurnoverAmount: undefined,
+    lastLimitUpStartDate: undefined,
+    lastLimitUpEndDate: undefined
   },
   groupForm: {
     groupId: undefined

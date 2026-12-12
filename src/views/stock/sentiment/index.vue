@@ -3,6 +3,13 @@
     <!-- 决策建议 -->
     <el-alert :title="decision.text" :type="decision.type" :closable="false" show-icon class="decision-alert" />
 
+    <!-- 参考工具 -->
+    <div style="margin-bottom: 12px; font-size: 13px; color: #606266">
+      <span style="color: #909399">参考：</span>
+      <el-link type="primary" href="https://www.cls.cn/subject" target="_blank" style="margin-right: 16px">财联社·题材挖掘</el-link>
+      <el-link type="primary" href="https://www.cls.cn/calendar" target="_blank">财联社·投资日历</el-link>
+    </div>
+
     <!-- 周期层（风格 + 财报季）+ 环境 + 情绪 -->
     <el-row :gutter="12">
       <el-col :span="6">
@@ -86,24 +93,33 @@
         show-icon
         style="margin-bottom: 8px"
       />
-      <el-table v-loading="loading" :data="industries" border size="small" max-height="360" @row-click="goIndustry" style="cursor: pointer">
+      <el-table v-loading="loading" :data="industries" border size="small" max-height="360">
         <el-table-column label="排名" width="60" align="center">
           <template #default="s">
             <el-tag v-if="s.row.rankNo <= 3" size="small" type="danger" effect="plain">{{ s.row.rankNo }}</el-tag>
             <span v-else>{{ s.row.rankNo }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="行业" prop="industry" min-width="120" :show-overflow-tooltip="true" />
+        <el-table-column label="行业" min-width="120">
+          <template #default="s">
+            <el-link type="primary" @click="openTrend(s.row)">{{ s.row.industry }}</el-link>
+          </template>
+        </el-table-column>
         <el-table-column label="景气度(%)" width="130" align="center" sortable>
           <template #default="s">
             <span :style="{ color: strengthColor(s.row.strength) }">{{ strengthText(s.row.strength) }}</span>
           </template>
         </el-table-column>
         <el-table-column label="成分股" prop="stockCount" width="80" align="center" />
-        <el-table-column label="周期行业" width="90" align="center">
+        <el-table-column label="周期行业" width="80" align="center">
           <template #default="s">
             <el-tag v-if="s.row.isCyclical === 1" size="small" type="warning" effect="plain">周期</el-tag>
             <span v-else>-</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="90" align="center" fixed="right">
+          <template #default="s">
+            <el-button link type="primary" @click="goIndustry(s.row)">成分股</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -208,11 +224,17 @@
     </el-drawer>
 
     <StockKlineDialog ref="trendRef" />
+
+    <!-- 行业趋势弹窗 -->
+    <el-dialog v-model="trendOpen" :title="(trendIndustry || '') + ' 近30天趋势'" width="700px" append-to-body @opened="renderTrend">
+      <div ref="trendChartRef" style="height: 380px"></div>
+    </el-dialog>
   </div>
 </template>
 
 <script setup name="StockSentiment">
-import { getLatestSentiment, getLatestRegime, getLatestStyle, listIndustries, listThemeLines } from '@/api/stock/sentiment'
+import { getLatestSentiment, getLatestRegime, getLatestStyle, listIndustries, listThemeLines, getIndustryTrend } from '@/api/stock/sentiment'
+import * as echarts from 'echarts'
 import { listHotStocks } from '@/api/stock/hot'
 import { getLatestPick } from '@/api/stock/pick'
 import StockKlineDialog from '@/components/StockKlineDialog/index.vue'
@@ -232,6 +254,10 @@ const stockLoading = ref(false)
 const stockRows = ref([])
 const trendRef = ref(null)
 const picks = ref([])
+const trendOpen = ref(false)
+const trendIndustry = ref('')
+const trendChartRef = ref(null)
+let trendChart = null
 
 const REGIME_MAP = { OFFENSE: '进攻', NEUTRAL: '中性', DEFENSE: '防守', FREEZE: '冰点' }
 const STAGE_MAP = { ICE: '冰点', REPAIR: '修复', CLIMAX: '高潮', RECEDE: '退潮' }
@@ -366,6 +392,33 @@ function openTrend(row) {
 
 function goIndustry(row) {
   proxy.$router.push({ path: '/stock/base', query: { industry: row.industry } })
+}
+
+function openTrend(row) {
+  trendIndustry.value = row.industry
+  trendOpen.value = true
+}
+
+function renderTrend() {
+  if (!trendChartRef.value) return
+  getIndustryTrend(trendIndustry.value, 30).then(res => {
+    const data = res.data || []
+    const dates = data.map(d => d.date)
+    const cum = data.map(d => Number(d.cumulative))
+    const avg = data.map(d => Number(d.avgChange))
+    if (!trendChart) trendChart = echarts.init(trendChartRef.value)
+    trendChart.setOption({
+      tooltip: { trigger: 'axis' },
+      grid: { left: 50, right: 20, top: 40, bottom: 30 },
+      legend: { data: ['累计涨幅', '当日涨跌幅'] },
+      xAxis: { type: 'category', data: dates },
+      yAxis: { type: 'value', axisLabel: { formatter: '{value}%' } },
+      series: [
+        { name: '累计涨幅', type: 'line', data: cum, smooth: true, areaStyle: { opacity: 0.15 } },
+        { name: '当日涨跌幅', type: 'bar', data: avg }
+      ]
+    })
+  })
 }
 
 function rateColor(rate) {

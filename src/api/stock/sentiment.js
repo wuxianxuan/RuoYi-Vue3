@@ -40,3 +40,12 @@ export function listThemeLines(date) {
     params: { date }
   })
 }
+
+// 某行业近N天趋势（每日平均涨跌幅 + 累计涨幅）
+export function getIndustryTrend(industry, days) {
+  return request({
+    url: '/stock/sentiment/industry-trend',
+    method: 'get',
+    params: { industry, days }
+  })
+}

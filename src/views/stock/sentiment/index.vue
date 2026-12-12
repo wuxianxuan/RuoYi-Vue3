@@ -14,7 +14,7 @@
     <el-row :gutter="12">
       <el-col :span="6">
         <el-card shadow="never" class="metric-card">
-          <el-tooltip content="大盘=流通市值≥200亿，小盘<50亿；当天谁的平均涨跌幅高" placement="top">
+          <el-tooltip content="大盘=流通市值排名前300(≈沪深300)，小盘=排名1000名后(≈中证1000)；当天谁的平均涨跌幅高" placement="top">
             <div class="metric-label" style="cursor: help">大小盘风格</div>
           </el-tooltip>
           <div class="metric-value" :style="{ color: sizeColor }">{{ sizeStyle || '-' }}</div>

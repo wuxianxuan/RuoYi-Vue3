@@ -23,7 +23,7 @@
       </el-col>
       <el-col :span="6">
         <el-card shadow="never" class="metric-card">
-          <el-tooltip content="价值=市盈率0~20倍，成长=市盈率>40倍；当天谁的平均涨跌幅高" placement="top">
+          <el-tooltip content="价值=低市盈率前30%，成长=高市盈率后30%（PE>0 参与）；当天谁的平均涨跌幅高" placement="top">
             <div class="metric-label" style="cursor: help">价值成长风格</div>
           </el-tooltip>
           <div class="metric-value" :style="{ color: valueColor }">{{ valueStyle || '-' }}</div>

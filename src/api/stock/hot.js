@@ -1,9 +1,9 @@
 import request from '@/utils/request'
 
-// 涨停热门列表：板块名称 + 最近天数（主线情绪页「涨停股」下钻用）
-export function listHotStocks(query) {
+// 板块热度题材时间线：近 N 天各题材每日涨停家数（热力图）
+export function listPlateTimeline(query) {
   return request({
-    url: '/stock/hot/list',
+    url: '/stock/hot/plateTimeline',
     method: 'get',
     params: query
   })

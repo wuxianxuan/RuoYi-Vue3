@@ -134,6 +134,7 @@
       <template #footer>
         <div class="dialog-footer">
           <el-button type="danger" plain icon="Delete" :disabled="detailSelectedCodes.length === 0" @click="handleBatchRemoveStocks">批量删除</el-button>
+          <el-button type="danger" plain icon="Delete" :disabled="detailStockTotal === 0" @click="handleClearGroupStocks">一键清空</el-button>
           <el-button type="warning" plain icon="Download" @click="handleExportGroupStocks">导出TXT</el-button>
           <el-button type="primary" plain icon="Upload" @click="triggerImportGroupStocks">导入TXT/SEL</el-button>
           <input ref="importFileRef" type="file" accept=".txt,.sel" style="display:none" @change="handleImportGroupStocks" />
@@ -146,7 +147,7 @@
 </template>
 
 <script setup name="StockGroup">
-import { listGroup, getGroup, delGroup, addGroup, updateGroup, getGroupStocks, addGroupStocks, delGroupStocks, listExcludeStocks, importGroupStocks } from "@/api/stock/group"
+import { listGroup, getGroup, delGroup, addGroup, updateGroup, getGroupStocks, addGroupStocks, delGroupStocks, clearGroupStocks, listExcludeStocks, importGroupStocks } from "@/api/stock/group"
 import { MARKET_OPTIONS } from "@/utils/stock/constants"
 
 const { proxy } = getCurrentInstance()
@@ -514,6 +515,20 @@ function loadDetailStocks() {
 /** 详情列表勾选 */
 function handleDetailStockSelect(selection) {
   detailSelectedCodes.value = selection.map(item => item.stockCode)
+}
+
+/** 一键清空该分组的全部股票 */
+function handleClearGroupStocks() {
+  if (detailStockTotal.value === 0) return
+  proxy.$modal.confirm('是否确认清空「' + currentGroupName.value + '」的全部 ' + detailStockTotal.value + ' 只股票？').then(function() {
+    return clearGroupStocks(currentGroupId.value)
+  }).then(res => {
+    proxy.$modal.msgSuccess((res && res.msg) || '清空成功')
+    detailStockQuery.pageNum = 1
+    detailSelectedCodes.value = []
+    loadDetailStocks()
+    getList()
+  }).catch(() => {})
 }
 
 /** 批量移除股票 */

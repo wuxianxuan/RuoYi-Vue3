@@ -19,6 +19,16 @@ export function runRiskCheck(groupName) {
   })
 }
 
+// TXT 导入排雷：按股票代码列表逐只检查（不写入分组结果）
+export function checkRiskTxt(codes) {
+  return request({
+    url: '/stock/risk/checkTxt',
+    method: 'post',
+    data: codes,
+    timeout: 0
+  })
+}
+
 // 周度复盘：新增/解除/近失
 export function getRiskReview(groupName) {
   return request({

@@ -79,6 +79,14 @@ export function delGroupStocks(groupId, stockCodes) {
   })
 }
 
+// 一键清空分组下的全部股票
+export function clearGroupStocks(groupId) {
+  return request({
+    url: '/stock/group/' + groupId + '/stocks/all',
+    method: 'delete'
+  })
+}
+
 // 从 TXT 解析出的股票代码导入分组
 export function importGroupStocks(groupId, stockCodes) {
   return request({

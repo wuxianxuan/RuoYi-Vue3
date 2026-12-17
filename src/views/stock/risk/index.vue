@@ -2,7 +2,7 @@
   <div class="app-container">
     <el-card shadow="never" class="rk-card">
       <!-- 排雷进度条 -->
-      <el-progress v-if="running" class="rk-progress" :percentage="progressPercent" :stroke-width="16" text-inside :format="progressFormat" />
+      <el-progress v-if="running || txtRunning" class="rk-progress" :percentage="progressPercent" :stroke-width="16" text-inside :format="progressFormat" />
 
       <!-- 顶部 -->
       <div class="rk-head">
@@ -15,7 +15,9 @@
         </div>
         <div class="rk-btns">
           <el-button icon="Setting" @click="goAdjustStocks">调整监控股票</el-button>
+          <el-button icon="Upload" :loading="txtRunning" @click="triggerTxtImport">TXT排雷</el-button>
           <el-button type="primary" icon="VideoPlay" :loading="running" @click="handleRun">立即重跑</el-button>
+          <input ref="txtFileRef" type="file" accept=".txt" style="display:none" @change="handleTxtFile" />
         </div>
       </div>
 
@@ -136,11 +138,53 @@
         近失名单是复核用的：出现「立案、终止、预亏」这类词但最终没算雷，可能是旧闻，也可能是规则漏了。
       </p>
     </el-dialog>
+
+    <!-- TXT 导入排雷结果 -->
+    <el-dialog v-model="txtResultOpen" title="TXT排雷结果" width="900px" append-to-body>
+      <div class="rk-txt-summary">
+        <el-tag type="info" size="small">导入 {{ txtResult.total }}</el-tag>
+        <el-tag type="success" size="small">通过 {{ txtPassCount }}</el-tag>
+        <el-tag v-if="txtCountA" type="danger" size="small">A {{ txtCountA }}</el-tag>
+        <el-tag v-if="txtCountB" type="warning" size="small">B {{ txtCountB }}</el-tag>
+        <el-tag v-if="txtResult.unknown.length" type="info" size="small">未找到 {{ txtResult.unknown.length }}</el-tag>
+      </div>
+      <el-alert
+        v-if="txtResult.unknown.length"
+        type="warning"
+        :closable="false"
+        show-icon
+        class="rk-txt-alert"
+        :title="'以下代码在股票基础表中不存在：' + txtResult.unknown.join('、')"
+      />
+      <el-table :data="txtResult.rows" size="small" border max-height="420">
+        <el-table-column label="代码" prop="stockCode" width="100" />
+        <el-table-column label="名称" prop="stockName" width="130" :show-overflow-tooltip="true" />
+        <el-table-column label="级别" width="80" align="center">
+          <template #default="s">
+            <el-tag size="small" :type="levelType(s.row.riskLevel)" :effect="s.row.riskLevel === 'N' ? 'plain' : 'dark'">
+              {{ s.row.riskLevel }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="动作" prop="action" width="110" align="center" />
+        <el-table-column label="结论" prop="summary" min-width="320" :show-overflow-tooltip="true" />
+        <el-table-column label="操作" width="80" align="center">
+          <template #default="s">
+            <el-button link type="primary" @click="openDetail(s.row)">明细</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+      <p class="rk-dialog-tip">通过 = 5 项排雷检查均未触发；导出的 TXT 只包含这些股票的代码，一行一个。</p>
+      <template #footer>
+        <el-button type="primary" icon="Download" :disabled="!txtPassCount" @click="exportTxtPassed">导出通过TXT</el-button>
+        <el-button @click="txtResultOpen = false">关闭</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup name="StockRisk">
-import { getLatestRisk, runRiskCheck, getRiskReview, getRiskProgress } from "@/api/stock/risk"
+import { getLatestRisk, runRiskCheck, getRiskReview, getRiskProgress, checkRiskTxt } from "@/api/stock/risk"
 
 // 与任务7（股票排雷）配置 stock.risk.group 保持一致
 const GROUP_NAME = '预购股'
@@ -154,6 +198,12 @@ const review = ref(null)
 const reviewOpen = ref(false)
 const detailOpen = ref(false)
 const detailRow = ref({})
+
+// TXT 导入排雷
+const txtFileRef = ref(null)
+const txtRunning = ref(false)
+const txtResultOpen = ref(false)
+const txtResult = reactive({ total: 0, rows: [], unknown: [] })
 
 const filter = reactive({ level: undefined, kw: '' })
 
@@ -206,7 +256,8 @@ const detailChecks = computed(() => {
 function levelType(level) {
   if (level === 'A') return 'danger'
   if (level === 'B') return 'warning'
-  return 'success'
+  if (level === 'N') return 'success'
+  return 'info'
 }
 
 function hitTagType(level) {
@@ -244,6 +295,18 @@ function progressFormat() {
   return progress.checked + '/' + progress.total + ' ' + progress.current
 }
 
+function startProgressPolling() {
+  stopProgressPolling()
+  progressTimer = setInterval(pollProgress, 800)
+}
+
+function stopProgressPolling() {
+  if (progressTimer) {
+    clearInterval(progressTimer)
+    progressTimer = null
+  }
+}
+
 async function pollProgress() {
   try {
     const res = await getRiskProgress()
@@ -262,17 +325,84 @@ function handleRun() {
     progress.total = 0
     progress.checked = 0
     progress.current = ''
-    progressTimer = setInterval(pollProgress, 800)
+    startProgressPolling()
     return runRiskCheck(GROUP_NAME)
   }).then(res => {
     proxy.$modal.msgSuccess((res && res.msg) || '排雷完成')
     loadAll()
   }).catch(() => {}).finally(() => {
     running.value = false
-    clearInterval(progressTimer)
-    progressTimer = null
+    stopProgressPolling()
     pollProgress()
   })
+}
+
+function triggerTxtImport() {
+  if (txtFileRef.value) txtFileRef.value.click()
+}
+
+function parseStockCodes(text) {
+  const set = new Set()
+  const re = /\b(?:SH|SZ|BJ)?(\d{6})\b/gi
+  let m
+  while ((m = re.exec(text)) !== null) {
+    set.add(m[1])
+  }
+  return Array.from(set)
+}
+
+async function handleTxtFile(e) {
+  const file = e.target.files && e.target.files[0]
+  e.target.value = ''
+  if (!file) return
+  let text = ''
+  try {
+    text = await file.text()
+  } catch (err) {
+    proxy.$modal.msgError('读取文件失败')
+    return
+  }
+  const codes = parseStockCodes(text)
+  if (!codes.length) {
+    proxy.$modal.msgWarning('未解析到 6 位股票代码')
+    return
+  }
+  txtRunning.value = true
+  progress.total = codes.length
+  progress.checked = 0
+  progress.current = ''
+  startProgressPolling()
+  try {
+    const res = await checkRiskTxt(codes)
+    const d = res.data || {}
+    txtResult.total = d.total || codes.length
+    txtResult.rows = d.rows || []
+    txtResult.unknown = d.unknown || []
+    txtResultOpen.value = true
+  } catch (err) {
+    proxy.$modal.msgError('TXT排雷失败，请稍后重试')
+  } finally {
+    txtRunning.value = false
+    stopProgressPolling()
+    pollProgress()
+  }
+}
+
+const txtPassRows = computed(() => txtResult.rows.filter(r => r.riskLevel === 'N' && r.action === '通过'))
+const txtPassCount = computed(() => txtPassRows.value.length)
+const txtCountA = computed(() => txtResult.rows.filter(r => r.riskLevel === 'A').length)
+const txtCountB = computed(() => txtResult.rows.filter(r => r.riskLevel === 'B').length)
+
+function exportTxtPassed() {
+  const passed = txtPassRows.value
+  if (!passed.length) return
+  const text = passed.map(r => r.stockCode).join('\n') + '\n'
+  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' })
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(blob)
+  link.download = `排雷通过_${new Date().getTime()}.txt`
+  link.click()
+  URL.revokeObjectURL(link.href)
 }
 
 function openDetail(row) {
@@ -325,5 +455,15 @@ loadAll()
   margin: 10px 0 0;
   color: #909399;
   font-size: 12px;
+}
+.rk-txt-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.rk-txt-alert {
+  margin-bottom: 10px;
 }
 </style>

@@ -12,9 +12,6 @@
           <el-option v-for="m in marketOptions" :key="m.value" :label="m.label" :value="m.value" />
         </el-select>
       </el-form-item>
-      <el-form-item label="行业" prop="industry">
-        <el-input v-model="queryParams.industry" placeholder="如：银行" clearable style="width: 130px" @keyup.enter="handleQuery" />
-      </el-form-item>
       <el-form-item label="所属分组" prop="groupIds">
         <el-select v-model="queryParams.groupIds" multiple filterable placeholder="请选择分组" clearable style="width: 200px">
           <el-option v-for="g in groupOptions" :key="g.id" :label="g.groupName" :value="g.id" />
@@ -204,15 +201,13 @@ const groupOptions = ref([])
 const marketOptions = MARKET_OPTIONS
 const klineDialogRef = ref(null)
 
-const data = reactive({
-  form: {},
-  queryParams: {
+function defaultQueryParams() {
+  return {
     pageNum: 1,
     pageSize: 10,
     stockCode: undefined,
     stockName: undefined,
     market: undefined,
-    industry: undefined,
     groupIds: [],
     remark: undefined,
     historyPlates: undefined,
@@ -229,7 +224,12 @@ const data = reactive({
     lastLimitUpStartDate: undefined,
     lastLimitUpEndDate: undefined,
     mainBoardOnly: false
-  },
+  }
+}
+
+const data = reactive({
+  form: {},
+  queryParams: defaultQueryParams(),
   groupForm: {
     groupId: undefined
   }
@@ -262,6 +262,8 @@ function handleQuery() {
 
 function resetQuery() {
   proxy.resetForm("queryRef")
+  // resetForm 只重置带 prop 的表单项，这里显式把全部查询条件（含区间/日期字段）恢复默认
+  Object.assign(queryParams.value, defaultQueryParams())
   handleQuery()
 }
 
@@ -379,13 +381,24 @@ function fmtAmount(v) {
 }
 
 loadGroups()
-if (proxy.$route.query.industry) {
-  queryParams.value.industry = proxy.$route.query.industry
-}
 if (proxy.$route.query.historyPlates) {
   queryParams.value.historyPlates = proxy.$route.query.historyPlates
 }
+if (proxy.$route.query.limitUpDays) {
+  const days = Number(proxy.$route.query.limitUpDays) || 7
+  const end = new Date()
+  const start = new Date()
+  start.setDate(start.getDate() - (days - 1))
+  queryParams.value.lastLimitUpEndDate = fmtDate(end)
+  queryParams.value.lastLimitUpStartDate = fmtDate(start)
+}
 getList()
+
+function fmtDate(d) {
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${d.getFullYear()}-${m}-${day}`
+}
 </script>
 
 <style scoped>
